@@ -1,0 +1,10 @@
+{
+  "name": "gst-invoice-checker",
+  "version": "1.0.0",
+  "description": "GST invoice compliance checker: one HTML page plus a small Node server for shared data and bill reading",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}

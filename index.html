@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GST Invoice Compliance Checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--grey:#F5F7FA;--line:#E3E8EF;--ink:#1F2A44;--mute:#5B6680;--blue:#1A73E8;--blue2:#1558B0;--bluebg:#E8F0FE;--or:#F57C00;--orbg:#FFF3E0;--gr:#1E7E34;--grbg:#E6F4EA;--rd:#B3261E;--rdbg:#FCE8E6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.2}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:5px;border:1px solid var(--line);background:#fff;font-weight:500;text-align:center}
+.btn:hover{background:var(--grey)}.btn.p{background:var(--blue);border-color:var(--blue);color:#fff}.btn.p:hover{background:var(--blue2)}.btn.d{color:var(--rd);border-color:#F3C4BF}.btn.s{min-height:32px;padding:0 10px;font-size:13px}.btn.xl{min-height:54px;font-size:17px;padding:0 22px;border-radius:6px}.btn:disabled{opacity:.5;cursor:not-allowed}
+.lnk{border:0;background:none;color:var(--blue2);font-weight:500;padding:4px 2px;min-height:32px}
+input,select,textarea{border:1px solid #CBD3DF;border-radius:5px;padding:8px 10px;background:#fff;font-size:16px;min-height:40px}
+.scroll{overflow-x:auto}.ic{width:16px;height:16px;flex:none;color:var(--or)}.mute{color:var(--mute)}.mono{font-variant-numeric:tabular-nums}.r{text-align:right}
+.badge{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600;white-space:nowrap}.ok{background:var(--grbg);color:var(--gr)}.bad{background:var(--rdbg);color:var(--rd)}
+.chip{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:var(--grey);color:var(--mute);white-space:nowrap}.chip.o{background:var(--orbg);color:#A84F00}.chip.b{background:var(--bluebg);color:var(--blue2)}
+[data-tip]{position:relative}[data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;z-index:40;left:50%;top:calc(100% + 6px);transform:translateX(-50%);width:max-content;max-width:240px;background:var(--ink);color:#fff;font-size:12.5px;font-weight:400;line-height:1.45;padding:7px 9px;border-radius:5px;white-space:normal;text-align:left}
+.tipb{border:0;background:none;padding:0;color:var(--mute);font-size:13px;width:22px;height:22px;display:inline-grid;place-items:center;border-radius:50%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:20}
+.top{max-width:1320px;margin:0 auto;padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.brand{display:flex;gap:10px;align-items:center;border:0;background:none;padding:0;text-align:left}.logo{width:34px;height:34px;border-radius:6px;background:var(--blue);display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px}
+.brand b{font-size:16px;display:block}.brand small{display:block;color:var(--mute);font-size:12.5px}
+.seg{display:flex;background:var(--grey);border-radius:6px;padding:3px;gap:2px;margin-left:auto}.seg button{border:0;background:none;border-radius:4px;padding:0 12px;min-height:36px;font-weight:500;color:var(--mute);white-space:nowrap}.seg button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 2px rgba(31,42,68,.12)}
+.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+</style>
+<header><div class="top">
+  <button class="brand" data-a="picker" data-tip="Change mode or mode names"><span class="logo">GST</span><span><b>GST Invoice Checker</b><small>Checks every bill before you file</small></span></button>
+  <div class="seg" id="seg" role="group" aria-label="Mode"></div>
+  <div class="who" id="who"></div>
+</div></header>
+
+<style>
+#app{min-height:calc(100vh - 64px)}
+.hint{display:flex;gap:10px;align-items:flex-start;background:var(--bluebg);border-radius:6px;padding:10px 14px;margin-bottom:16px}.hint p{margin:0;flex:1}.hint .lnk{font-size:13px;white-space:nowrap;min-height:24px;padding:0}
+.empty{text-align:center;padding:40px 16px;background:#fff;border-radius:6px;border:1px dashed #CBD3DF}.empty h3{font-size:18px;margin-bottom:6px}.empty p{color:var(--mute);margin:0 auto 14px;max-width:480px}
+.sec{background:var(--grey);border-radius:6px;padding:16px}
+.fld{display:grid;gap:3px;font-size:13px;color:var(--mute)}.fld input,.fld textarea{color:var(--ink)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.drop{border:2px dashed #B9C4D4;border-radius:6px;background:#fff;padding:26px 16px;text-align:center;display:grid;gap:8px;justify-items:center;cursor:pointer}.drop.ov{border-color:var(--blue);background:var(--bluebg)}.drop p{margin:0;color:var(--mute)}.drop .big{width:40px;height:40px;color:var(--or)}
+.bill{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px}@media(max-width:780px){.bill{grid-template-columns:1fr}}
+.prev{background:#fff;border:1px solid var(--line);border-radius:6px;min-height:280px;display:grid;place-items:center;overflow:auto;max-height:620px;position:relative}.prev img{max-width:100%;display:block}.prev .tag{position:absolute;top:8px;left:8px}
+.vlab{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.fld.v input{border-color:#F5B971;background:#FFFCF7}
+.spin{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:18px}
+.card{background:var(--grey);border-radius:6px;padding:14px 16px;border:1px solid transparent;text-align:left}button.card:hover{border-color:var(--line)}
+.card .l{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute);font-weight:500}.card .v{font-size:27px;font-weight:700;margin-top:4px}.card.g .v{color:var(--gr)}.card.r .v{color:var(--rd)}.card.o .v{color:#A84F00}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:6px;overflow:hidden}
+th{text-align:left;font-size:12.5px;font-weight:600;color:var(--mute);padding:10px 12px;border-bottom:1px solid var(--line);background:#fff;white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}tbody tr.cl{cursor:pointer}tbody tr.cl:hover{background:#F8FAFD}tr.rf td:first-child{box-shadow:inset 3px 0 var(--rd)}
+.fit{table-layout:fixed}.fit td,.fit th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fit td.w{white-space:normal;overflow:visible}@media(max-width:600px){.fit{table-layout:auto}.fit td,.fit th{white-space:normal}}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}.bar .f{display:grid;gap:3px;font-size:12.5px;color:var(--mute)}.bar .sp{flex:1}
+</style>
+<div id="app"></div>
+
+<style>
+#veil{position:fixed;inset:0;background:rgba(31,42,68,.35);z-index:50;display:none}#veil.on{display:block}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:#fff;z-index:60;box-shadow:-8px 0 24px rgba(31,42,68,.12);transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column}#panel.on{transform:none}
+.ph{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}.ph h2{font-size:18px}.ph .x{margin-left:auto}
+.pb{overflow-y:auto;padding:16px 18px 30px;flex:1}.pb h3{font-size:14px;margin:18px 0 8px;display:flex;gap:6px;align-items:center}
+.iss{border:1px solid #F3C4BF;border-radius:6px;padding:12px;margin-bottom:10px;background:#FFFBFA}.iss .tt{display:block;margin-bottom:4px;color:var(--rd);font-weight:600}.iss p{margin:0 0 6px}.iss .fx{background:var(--grey);border-radius:5px;padding:8px 10px;font-size:14px}
+.allok{background:var(--grbg);color:var(--gr);border-radius:6px;padding:12px;font-weight:500}
+.chk{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.chk .m{width:20px;text-align:center;font-weight:700}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px 14px;font-size:14px}.facts span{display:block;font-size:12px;color:var(--mute)}
+.tl{border-left:2px solid var(--line);margin-left:6px;padding-left:14px}.ev{position:relative;padding-bottom:12px;font-size:14px}.ev::before{content:"";position:absolute;left:-20px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--line)}.ev.c::before{background:var(--blue)}
+.ev .meta{font-size:12px;color:var(--mute)}.ev .bub{background:var(--grey);border-radius:6px;padding:8px 10px;margin-top:3px}.men{color:var(--blue2);font-weight:600}
+.diff{font-size:12.5px;color:var(--mute)}.diff s{color:var(--rd)}.diff ins{color:var(--gr);text-decoration:none}
+#modal{position:fixed;inset:0;z-index:80;display:none;place-items:center;background:rgba(31,42,68,.45);padding:16px}#modal.on{display:grid}
+.mb{background:#fff;border-radius:6px;max-width:500px;width:100%;padding:20px;max-height:calc(100vh - 32px);overflow:auto}.mb h2{font-size:18px;margin-bottom:8px}.mb .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:6px;padding:10px 14px;z-index:90;display:none;gap:12px;align-items:center;max-width:calc(100% - 32px)}#toast.on{display:flex}#toast button{background:none;border:0;color:#8AB4F8;font-weight:600;min-height:32px}
+</style>
+<div id="veil" data-a="close"></div>
+<aside id="panel" aria-label="Invoice details"></aside>
+<div id="modal" role="dialog" aria-modal="true"></div>
+<div id="toast" role="status"></div>
+
+<style>
+/* picker */
+.pick{max-width:760px;margin:0 auto;padding:36px 20px 60px}.pick h1{font-size:clamp(24px,3.5vw,30px);margin-bottom:18px}
+.pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.pc{border:1px solid var(--line);border-radius:6px;padding:14px 16px;background:#fff;display:flex;gap:12px;align-items:center;text-align:left;min-height:72px}.pc:hover,.pc.sel{border-color:var(--blue)}
+.pc h2{font-size:17px}.pc .d{font-size:13.5px;color:var(--mute)}.pc .pi{width:40px;height:40px;border-radius:6px;background:var(--orbg);display:grid;place-items:center;flex:none}.pc .pi svg{width:22px;height:22px}
+.names{margin-top:16px;display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute)}.names select{font-size:14px;min-height:36px}
+/* small business */
+.smb{max-width:920px;margin:0 auto;padding:20px 20px 80px;font-size:16px}
+.snav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}.snav button{min-height:54px;border-radius:6px;border:1px solid var(--line);background:#fff;font-size:17px;font-weight:600;display:flex;gap:8px;align-items:center;justify-content:center}.snav button[aria-current=true]{background:var(--blue);border-color:var(--blue);color:#fff}.snav button[aria-current=true] svg{color:#fff}
+.verdict{border-radius:6px;padding:22px;margin-bottom:16px}.verdict.g{background:var(--grbg)}.verdict.r{background:var(--rdbg)}.verdict h2{font-size:clamp(24px,3.5vw,32px);display:flex;gap:10px;align-items:center}.verdict.g h2{color:var(--gr)}.verdict.r h2{color:var(--rd)}
+.verdict .sum{margin-top:6px;color:var(--ink)}.prob{background:#fff;border-radius:6px;padding:14px 16px;margin-top:12px}.prob b.t{display:block;font-size:17px;margin-bottom:4px}.prob p{margin:0 0 8px}.prob .fx{background:var(--grey);border-radius:5px;padding:9px 11px}
+.acts2{display:flex;gap:10px;flex-wrap:wrap}
+.mon{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0}.mon div{border-radius:6px;padding:16px}.mon b{font-size:34px;display:block;line-height:1.1}
+.blist{display:grid;gap:8px}.brow{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px 14px;text-align:left;width:100%;min-height:60px}.brow:hover{border-color:var(--blue)}.brow .m{flex:1}.brow small{display:block;color:var(--mute);font-size:13px}
+/* enterprise */
+.ent{display:grid;grid-template-columns:220px minmax(0,1fr);max-width:1320px;margin:0 auto}
+.side{border-right:1px solid var(--line);padding:16px 10px;position:sticky;top:64px;align-self:start;height:calc(100vh - 64px)}
+.side button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;border-radius:5px;padding:0 12px;min-height:42px;font-weight:500;color:var(--ink);text-align:left}.side button:hover{background:var(--grey)}.side button[aria-current=true]{background:var(--bluebg);color:var(--blue2)}
+.side .n{margin-left:auto;font-size:12px;background:var(--grey);border-radius:9px;padding:0 7px;color:var(--mute)}.side button[aria-current=true] .n{background:#fff}
+.side .foot{margin-top:18px;padding:12px;font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
+main.em{padding:18px 22px 80px}main.em h1{font-size:22px;margin-bottom:14px}
+@media(max-width:860px){.ent{grid-template-columns:1fr}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);display:flex;overflow-x:auto;padding:6px 10px;gap:4px}.side button{width:auto;white-space:nowrap}.side .foot{display:none}main.em{padding:16px}}
+.icard{background:#fff;border:1px solid var(--line);border-left:4px solid var(--rd);border-radius:6px;padding:14px 16px;cursor:pointer;display:grid;gap:10px}.icard:hover{border-color:#F3C4BF;border-left-color:var(--rd)}
+.icard .ih{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:baseline}.icard .ih b{font-size:16px}.rchip{display:inline-block;background:var(--rdbg);color:var(--rd);border-radius:12px;padding:3px 10px;font-size:13px;font-weight:600}
+.ilist{display:grid;gap:10px}.cd{font-variant-numeric:tabular-nums}
+</style>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='gstcc.v3',CONF_SECS=10;
+const PEOPLE=[{n:'Priya Sharma',r:'Accounts executive'},{n:'Rahul Mehta',r:'Reviewer'},{n:'Anita Rao',r:'Finance manager'},{n:'Vikram Singh',r:'Business owner'}];
+const ROLES=['Accounts executive','Reviewer','Finance manager'];
+const STYLES=[['role','By role','Business owner','Finance team'],['work','By workload','A few bills','Bulk invoices'],['who','By who does it','I file myself','My team files'],['friendly','Friendly','Check my bills','Manage our compliance'],['scale','By scale','Single GSTIN','Multiple GSTINs'],['pro','Professional','Self-filer','Compliance team']];
+const FIELDS=[['no','Invoice number'],['date','Invoice date'],['sup','Supplier GSTIN'],['buy','Buyer GSTIN'],['hsn','HSN code'],['taxable','Taxable value'],['cgst','CGST'],['sgst','SGST'],['igst','IGST']];
+const PLAIN={no:'Bill number',date:'Bill date (DD-MM-YYYY)',sup:"Seller's GST number",buy:'Your GST number',hsn:'Item code (HSN)',taxable:'Amount before tax',cgst:'Central tax (CGST)',sgst:'State tax (SGST)',igst:'Inter-state tax (IGST)'};
+const LAB={...Object.fromEntries(FIELDS),stage:'Stage'};const NUMF=['taxable','cgst','sgst','igst'];
+const STATES={'01':'Jammu & Kashmir','02':'Himachal Pradesh','03':'Punjab','04':'Chandigarh','05':'Uttarakhand','06':'Haryana','07':'Delhi','08':'Rajasthan','09':'Uttar Pradesh','10':'Bihar','11':'Sikkim','12':'Arunachal Pradesh','13':'Nagaland','14':'Manipur','15':'Mizoram','16':'Tripura','17':'Meghalaya','18':'Assam','19':'West Bengal','20':'Jharkhand','21':'Odisha','22':'Chhattisgarh','23':'Madhya Pradesh','24':'Gujarat','26':'Dadra & Nagar Haveli and Daman & Diu','27':'Maharashtra','29':'Karnataka','30':'Goa','31':'Lakshadweep','32':'Kerala','33':'Tamil Nadu','34':'Puducherry','35':'Andaman & Nicobar','36':'Telangana','37':'Andhra Pradesh','38':'Ladakh','97':'Other territory'};
+const stN=c=>STATES[c]?`${STATES[c]} (code ${c})`:`state code ${c}`;
+const CHECKS=[
+ ['empty','No empty fields','Every detail (number, date, both GSTINs, HSN, taxable value, CGST, SGST, IGST) must be filled in. Amounts must be numbers; 0 is fine.'],
+ ['sup','Supplier GSTIN format','GSTIN = the seller\'s 15-character GST registration number: 2-digit state code + 10-character PAN + 1 entity character + "Z" + 1 check character. Lowercase is turned into uppercase automatically.'],
+ ['buy','Buyer GSTIN format','Same 15-character format, for your business (the buyer).'],
+ ['pos','Place of supply & tax type','Compares only the first 2 digits (state code) of both GSTINs. Same state: CGST + SGST, IGST must be 0. Different states: IGST only.'],
+ ['half','CGST equals SGST','Central and state tax are equal halves. Up to ₹1 difference is allowed for rounding.'],
+ ['hsn','HSN code','The goods classification number. Digits only, exactly 4, 6 or 8 digits long.'],
+ ['dup','Duplicate check','Flags another active invoice with the same supplier GSTIN + invoice number, ignoring case, spaces, "/" and "-".']];
+const SHORT={empty:'Missing details',sup:'Wrong supplier GSTIN',buy:'Wrong buyer GSTIN',pos:'Wrong tax type',half:'CGST ≠ SGST',hsn:'Invalid HSN',dup:'Possible duplicate'};
+const ACTION={empty:'Fill missing details',sup:'Fix supplier GSTIN',buy:'Fix buyer GSTIN',pos:'Fix tax type',half:'Fix CGST / SGST',hsn:'Fix HSN code',dup:'Compare duplicates'};
+const SAMPLE=`invoice_number,invoice_date,supplier_gstin,buyer_gstin,hsn_code,taxable_value,cgst,sgst,igst
+INV/2026/1041,2026-11-03,27AABCS1429B1ZB,27AAECM5678K1Z3,4820,48500,4365,4365,0
+INV/2026/1042,2026-11-05,29AAGCR4375J1ZU,27AAECM5678K1Z3,8471,125000,0,0,22500
+TS-88-219,2026-11-06,07AAACT2727Q1ZW,27AAECM5678K1Z3,9403,62000,5580,5580,0
+INV/2026/1043,2026-11-08,27aabcs1429b1zb,27aaecm5678k1z3,4820,12000,1080,1080,0
+KP/1187,2026-11-09,33AADCB2230M1Z,27AAECM5678K1Z3,6109,30500,0,0,3660
+INV-2026-1041,2026-11-10,27AABCS1429B1ZB,27AAECM5678K1Z3,4820,48500,4365,4365,0
+MS/552,2026-11-11,27AAFCM8811H1ZK,27AAECM5678K1Z3,3004,18200,1638,1640.5,0
+MS/553,2026-11-11,27AAFCM8811H1ZK,27AAECM5678K1Z3,3004,18205,1638,1638.5,0
+GV-3021,2026-11-12,24AAACC1206D1ZM,24AAKFG3321L1ZQ,48A2,56000,5040,5040,0
+GV-3022,2026-11-12,24AAACC1206D1ZM,24AAKFG3321L1ZQ,48021,21000,1890,1890,0
+GV-3023,2026-11-13,24AAACC1206D1ZM,24AAKFG3321L1ZQ,48021000,33000,2970,2970,0
+ER/7781,2026-11-14,27AAHCE4521P1Z8,27AAECM5678K1Z3,8504,22400,2016,2016,4032
+SB-0098,2026-11-15,24AAACC1206D1ZM,24AAKFG3321L1ZQ,7308,74000,6660,6660,0
+PN/2026/77,,06AACCP9012R1ZD,24AAKFG3321L1ZQ,4011,23000,0,0,4140
+INV/2026/1050,2026-11-18,29AAGCR4375J1ZU,27AAECM5678K1Z3,84713010,92000,0,0,16560
+RK/2026/310,2026-11-19,33AAKCR7745N1ZP,24AAKFG3321L1ZQ,6203,41000,0,0,7380`;
+const SAMPLE_BILL={no:'RT/2026/0412',date:'02-12-2026',sup:'27AAKCR7745N1ZP',buy:'27AAECM5678K1Z3',hsn:'4820',taxable:'8400',cgst:'756',sgst:'756',igst:'0'};
+
+let S={mode:null,style:'role',inv:[],log:[],com:[],undo:[],seq:1,me:0,tab:'dashboard',sv:'check',ssel:null,smon:null,f:{st:'all',buy:'all',q:''},lf:{inv:'all',act:'all'},hints:true,pick:null,review:null};
+let sel=null,editing=false,bill=null,sfix=false,showPicker=false,EV=new Map();
+
+const num=v=>{const s=String(v??'').replace(/[₹,\s]/g,'');return s===''?NaN:Number(s)};
+const nz=v=>{const n=num(v);return isNaN(n)?0:n};
+const money=n=>'₹'+(+n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const normG=v=>String(v??'').toUpperCase().replace(/\s/g,'');
+const normDate=v=>{v=String(v??'').trim();let m=v.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);if(m)return `${m[3].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[1]}`;m=v.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/);if(m)return `${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[3]}`;return v};
+const dupKey=i=>normG(i.sup)+'|'+String(i.no??'').toUpperCase().replace(/[\s\/-]/g,'');
+const tax=i=>nz(i.cgst)+nz(i.sgst)+nz(i.igst);
+const when=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}-${p(d.getMonth()+1)}-${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const me=()=>S.mode==='smb'?PEOPLE[3]:(PEOPLE[S.me]||PEOPLE[0]);
+const byId=id=>S.inv.find(i=>i.id===id);
+const ML=m=>{const s=STYLES.find(x=>x[0]===S.style)||STYLES[0];return m==='smb'?s[2]:s[3]};
+const I=(d,extra='')=>`<svg class="ic" ${extra} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const icon={up:I('<path d="M12 16V4m0 0l-5 5m5-5l5 5M4 20h16"/>'),doc:I('<path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'),ok:I('<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'),warn:I('<path d="M12 3l10 18H2z"/><path d="M12 10v5m0 3v.01"/>'),cp:I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 012-2h10"/>'),rs:I('<path d="M7 5h10M7 9h10M7 5c5 0 7 2 7 4s-2 4-7 4l7 7"/>'),bulb:I('<path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.6.6 1 1.3 1 2.5h6c0-1.2.4-1.9 1-2.5A6 6 0 0012 3z"/>'),clk:I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),chat:I('<path d="M4 5h16v11H9l-5 4z"/>'),grid:I('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),bin:I('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),cam:I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),cal:I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),share:I('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>'),users:I('<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6M16 4a3.5 3.5 0 010 7M22 20c0-3-2-5-5-5.7"/>'),user:I('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>'),eye:I('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')};
+const big=(ic,st='')=>ic.replace('class="ic"',`class="ic big" style="width:40px;height:40px;${st}"`);
+const tip=t=>`<button class="tipb" type="button" data-tip="${esc(t)}" aria-label="${esc(t)}">ⓘ</button>`;
+const STG={pending:['Not reviewed','','Not sent for review yet. Once it passes all checks, click Send for review.'],sent:['In review','o','Sent for review. It appears on the Review & confirm page, waiting to be confirmed.'],confirmed:['Confirmed','b','Reviewed and confirmed as ready to file. Editing it sends it back to Not reviewed.'],cancelled:['Cancelled','o','Moved to Cancelled / Deleted. Nothing is erased; it can be restored.']};
+const pill=s=>{const [l,c,t]=STG[s]||STG.pending;return `<span class="chip ${c}" tabindex="0" data-tip="${esc(t)}">${l}</span>`};
+
+/* ---------- compliance ---------- */
+function gProb(g){
+ if(g.length!==15)return `has ${g.length} character${g.length===1?'':'s'}, but a GSTIN always has exactly 15`;
+ if(!/^\d{2}$/.test(g.slice(0,2)))return 'does not start with a 2-digit state code';
+ if(!/^[A-Z]{5}\d{4}[A-Z]$/.test(g.slice(2,12)))return `has "${g.slice(2,12)}" where the PAN should be (PAN = the business's 10-character income-tax ID: 5 letters, 4 digits, 1 letter)`;
+ if(!/^[1-9A-Z]$/.test(g[12]))return `has "${g[12]}" as the 13th character, which must be 1–9 or A–Z (the entity number)`;
+ if(g[13]!=='Z')return `has "${g[13]}" as the 14th character, which must always be the letter Z`;
+ if(!/^[0-9A-Z]$/.test(g[14]))return 'has an invalid last character (the check character must be a letter or digit)';
+ return null;
+}
+function evalInv(i){
+ const iss=[],res={};
+ const miss=FIELDS.filter(([k])=>String(i[k]??'').trim()==='');
+ const bad=NUMF.filter(k=>String(i[k]??'').trim()!==''&&isNaN(num(i[k])));
+ if(miss.length||bad.length){res.empty=0;const parts=[];
+  if(miss.length)parts.push(`These details are missing: <b>${miss.map(f=>f[1]).join(', ')}</b>.`);
+  if(bad.length)parts.push(`These amounts are not numbers: ${bad.map(k=>`<b>${LAB[k]}</b> ("${esc(i[k])}")`).join(', ')}.`);
+  iss.push({k:'empty',f:miss.length?miss[0][0]:bad[0],t:miss.length?'Some details are missing':'Some amounts are not numbers',p:parts.join(' ')+' Every bill needs all of them before the tax on it can be claimed.',x:'Fill them in from the printed bill. If a tax does not apply, type 0 rather than leaving it blank.'})}
+ else res.empty=1;
+ for(const [k,who] of [['sup','supplier (seller)'],['buy','buyer (your business)']]){
+  const g=normG(i[k]);if(!g){res[k]=null;continue}const pr=gProb(g);
+  if(pr){res[k]=0;iss.push({k,f:k,t:`The ${k==='sup'?'supplier':'buyer'}'s GSTIN looks wrong`,p:`The ${who} GSTIN (the 15-character GST registration number) <b>${esc(g)}</b> ${esc(pr)}. A correct one looks like <b>27AABCS1429B1ZB</b>: state code, then PAN, then entity number, then Z, then a check character.`,x:k==='sup'?'Copy the GSTIN again carefully from the top of the bill. If the bill itself is wrong, ask the supplier to reissue it, because tax cannot be claimed against a wrong GSTIN.':'Use your exact GSTIN from your GST registration certificate. Ask the supplier to correct the bill if they printed it wrong.'})}
+  else res[k]=1;
+ }
+ const a=normG(i.sup).slice(0,2),b=normG(i.buy).slice(0,2),c=nz(i.cgst),s=nz(i.sgst),g=nz(i.igst);
+ if(/^\d\d$/.test(a)&&/^\d\d$/.test(b)){
+  if(a===b&&g!==0){res.pos=0;iss.push({k:'pos',f:'igst',t:'Wrong type of tax for a same-state purchase',p:`The supplier and you are both in <b>${stN(a)}</b>. Inside one state the tax must be split into CGST (central tax) and SGST (state tax). IGST (integrated tax, only for sales between two different states) should be ₹0, but this bill shows <b>${money(g)}</b>.`,x:`Ask the supplier for a corrected bill with CGST + SGST only. If it was just a typing slip, ${c||s?'set IGST to 0':`move ${money(g)} into CGST and SGST, ${money(g/2)} each, and set IGST to 0`}.`})}
+  else if(a!==b&&(c!==0||s!==0)){res.pos=0;iss.push({k:'pos',f:'cgst',t:'Wrong type of tax for an inter-state purchase',p:`The supplier is in <b>${stN(a)}</b> and you are in <b>${stN(b)}</b>. Between two states only IGST (integrated tax) applies. CGST (central tax) and SGST (state tax) should both be ₹0, but this bill shows CGST ${money(c)} and SGST ${money(s)}.`,x:`Ask the supplier for a corrected bill with the full tax (${money(c+s)}) as IGST. If it was a typing slip, put ${money(c+s)} in IGST and set CGST and SGST to 0.`})}
+  else res.pos=1;
+ } else res.pos=null;
+ if(Math.abs(c-s)>1){res.half=0;iss.push({k:'half',f:'sgst',t:'CGST and SGST don\'t match',p:`CGST (central tax) and SGST (state tax) are always equal halves of the tax. Here CGST is <b>${money(c)}</b> and SGST is <b>${money(s)}</b>, a gap of ${money(Math.abs(c-s))}. Only up to ₹1 is allowed for rounding.`,x:`Check both amounts on the bill. Each is usually ${money((c+s)/2)}. If the bill itself is wrong, ask the supplier to correct it.`})}
+ else res.half=1;
+ const h=String(i.hsn??'').trim();
+ if(!h)res.hsn=null;
+ else if(!/^(\d{4}|\d{6}|\d{8})$/.test(h)){res.hsn=0;const why=/\D/.test(h)?'contains characters other than digits':`is ${h.length} digit${h.length===1?'':'s'} long`;
+  iss.push({k:'hsn',f:'hsn',t:'HSN code is not valid',p:`The HSN code (the number that tells the tax department what kind of goods were bought) <b>${esc(h)}</b> ${why}. It must be digits only and exactly 4, 6 or 8 digits.`,x:'Copy the HSN from the item line on the bill. Remove spaces, dots or letters. If a digit is missing, ask the supplier.'})}
+ else res.hsn=1;
+ const k=dupKey(i),others=String(i.no??'').trim()&&normG(i.sup)&&i.stage!=='cancelled'?S.inv.filter(o=>o.id!==i.id&&o.stage!=='cancelled'&&dupKey(o)===k):[];
+ if(others.length){res.dup=0;iss.push({k:'dup',f:'no',t:'Possible duplicate',p:`Another invoice (<b>${others.map(o=>esc(o.no)).join(', ')}</b>) has the same supplier GSTIN and invoice number. Upper/lower case, spaces, "/" and "-" are ignored when comparing. If the same bill was entered twice, the tax would be claimed twice.`,x:'Open both and compare them. If one is a repeat, cancel it (it is kept in Cancelled / Deleted and can be restored). If they really are two different bills, add a comment explaining why.',dupIds:others.map(o=>o.id)})}
+ else res.dup=1;
+ return {iss,res,ok:!iss.length,dup:res.dup===0};
+}
+function evalAll(){EV=new Map(S.inv.map(i=>[i.id,evalInv(i)]))}
+function counts(){const act=S.inv.filter(i=>i.stage!=='cancelled'),fix=act.filter(i=>!EV.get(i.id).ok);
+ return {act,fix,ok:act.length-fix.length,dup:act.filter(i=>EV.get(i.id).dup).length,risk:fix.reduce((a,i)=>a+tax(i),0),sent:act.filter(i=>i.stage==='sent'),ready:act.filter(i=>i.stage==='pending'&&EV.get(i.id).ok),can:S.inv.filter(i=>i.stage==='cancelled')}}
+
+/* ---------- state ---------- */
+/* Shared data lives on the server; screen/user choices stay in this browser. */
+const SHARED=['inv','log','com','undo','seq','seeded'];
+let online=false,ver=0,lastSent='',pushT=null,inflight=false,dirty=false;
+const sharedJSON=()=>JSON.stringify(Object.fromEntries(SHARED.map(k=>[k,S[k]])));
+function save(){
+ try{const keep=online?Object.fromEntries(Object.entries(S).filter(([k])=>!SHARED.includes(k))):S;localStorage.setItem(KEY,JSON.stringify(keep))}catch(e){}
+ if(!online)return;const body=sharedJSON();if(body===lastSent)return;lastSent=body;clearTimeout(pushT);pushT=setTimeout(push,300);
+}
+async function push(){
+ if(inflight){dirty=true;return}inflight=true;dirty=false;
+ try{const r=await fetch('api/state',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({base:ver,state:JSON.parse(lastSent)})});
+  const j=await r.json();
+  if(r.status===409){dirty=false;adopt(j);toast('A teammate saved changes at the same time. You are now seeing the latest version; please redo your last change.')}
+  else if(r.ok)ver=j.version;else throw new Error(j.error);
+ }catch(e){toast('Could not save to the server. Check your connection; changes will be sent with your next action.');lastSent=''}
+ inflight=false;if(dirty)push();
+}
+function adopt(j){ver=j.version;if(j.state)for(const k of SHARED)S[k]=j.state[k];if(!S.inv)S.inv=[];if(!S.log)S.log=[];if(!S.com)S.com=[];if(!S.undo)S.undo=[];if(!S.seq)S.seq=1;
+ lastSent=sharedJSON();if(sel&&!byId(sel)){sel=null;editing=false}if(S.ssel&&!byId(S.ssel)){S.ssel=null;if(S.sv==='result')S.sv='month'}render()}
+async function poll(){
+ if(!online||inflight||lastSent!==sharedJSON())return;
+ const busy=$('#modal').classList.contains('on')||editing||sfix||bill||document.activeElement?.matches('input,textarea,select');if(busy)return;
+ try{const r=await fetch('api/state?since='+ver);if(r.status===200){const j=await r.json();if(!j.state)return location.reload();adopt(j)}}catch(e){}
+}
+setInterval(poll,8000);
+function log(action,inv,details,before,after,extra){const u=me();S.log.unshift({id:'L'+(S.seq++),t:Date.now(),user:u.n,role:u.r,mode:S.mode,action,invId:inv?.id||null,invNo:inv?.no||'',details:details||'',before:before||null,after:after||null,...extra})}
+function pushUndo(label){S.undo.push({label,inv:JSON.parse(JSON.stringify(S.inv))});if(S.undo.length>40)S.undo.shift()}
+const pickF=i=>Object.fromEntries(FIELDS.map(([k])=>[k,i[k]]));
+function addInvoices(rows,source,file){
+ pushUndo(`upload of ${rows.length===1?'1 invoice':rows.length+' invoices'}`);
+ const made=rows.map(r=>{const i={id:'I'+(S.seq++),stage:'pending',source,file,created:Date.now()};for(const [k] of FIELDS)i[k]=String(r[k]??'').trim();i.sup=normG(i.sup);i.buy=normG(i.buy);i.date=normDate(i.date);return i});
+ S.inv.push(...made);evalAll();
+ made.forEach(i=>log('upload',i,`Added from ${source==='csv'?'CSV':source==='sample'?'sample data':'bill photo/PDF'}${file?` "${file}"`:''} · ${EV.get(i.id).ok?'Compliant':'Needs fix'}`,null,pickF(i)));
+ return made;
+}
+
+
+/* ---------- demo data: edge cases + stored history ---------- */
+function seed(){
+ const B='27AAECM5678K1Z3';
+ const T=(d,h=10,m=0)=>{const [dd,mm,yy]=d.split('-').map(Number);return new Date(yy,mm-1,dd,h,m).getTime()};
+ const L=(t,who,action,inv,details,before,after,extra)=>S.log.push({id:'L'+(S.seq++),t,user:PEOPLE[who].n,role:PEOPLE[who].r,mode:who===3?'smb':'ent',action,invId:inv?.id||null,invNo:inv?.no||'',details,before:before||null,after:after||null,...extra});
+ // [no, date, supplier GSTIN, HSN, taxable, CGST, SGST, IGST, added on, file, note]
+ const R=[
+  ['SS/1021','04-10-2026','27AABCS1429B1ZB','4820','6500','585','585','0','05-10-2026','IMG_2041.jpg','Normal same-state bill'],
+  ['SS/1022','12-10-2026','27aabcs1429b1zb','4820','3200','288','288','0','12-10-2026','IMG_2077.jpg','Lowercase GSTIN, converted automatically'],
+  ['HT-552','18-10-2026','29AAGCR4375J1ZU','8471','42000','0','0','7560','19-10-2026','HT-552.pdf','Inter-state, IGST only'],
+  ['MK/88','25-10-2026','27AAFCM8811H1ZK','3004','2400','144','144.5','0','26-10-2026','IMG_2110.jpg','₹0.50 rounding gap, allowed'],
+  ['GV-3021','03-11-2026','24AAACC1206D1ZM','48A2','15000','0','0','2700','04-11-2026','GV-3021.pdf','HSN with a letter'],
+  ['GV-3022','05-11-2026','24AAACC1206D1ZM','48021','9000','0','0','1620','06-11-2026','GV-3022.pdf','HSN with 5 digits'],
+  ['GV-3023','06-11-2026','24AAACC1206D1ZM','48021000','11000','0','0','1980','07-11-2026','GV-3023.pdf','8-digit HSN, fine'],
+  ['ER/7781','10-11-2026','27AAHCE4521P1Z8','8504','22400','2016','2016','4032','11-11-2026','IMG_2188.jpg','IGST and CGST on the same bill'],
+  ['KP/1187','14-11-2026','33AADCB2230M1Z','6109','30500','0','0','3660','15-11-2026','IMG_2203.jpg','GSTIN only 14 characters'],
+  ['TS-88-219','18-11-2026','07AAACT2727Q1ZW','9403','18000','1620','1620','0','18-11-2026','TS-88-219.pdf','Delhi seller charging CGST + SGST'],
+  ['SS/1041','20-11-2026','27AABCS1429B1ZB','4820','5200','468','468','0','20-11-2026','IMG_2240.jpg','Duplicate pair (1 of 2)'],
+  ['SS-1041','22-11-2026','27AABCS1429B1ZB','4820','5200','468','468','0','22-11-2026','IMG_2251.jpg','Duplicate pair (2 of 2): "/" vs "-"'],
+  ['PN/2026/77','','06AACCP9012R1ZD','4011','23000','0','0','4140','24-11-2026','IMG_2266.jpg','Blank date'],
+  ['MS/552','02-12-2026','27AAFCM8811H1ZK','3004','18200','1638','1640.5','0','03-12-2026','IMG_2302.jpg','₹2.50 CGST/SGST gap'],
+  ['RT/2026/0412','05-12-2026','27AAKCR7745N1ZP','4820','8400','756','756','0','05-12-2026','RT-0412.pdf','Fixed after an edit'],
+  ['BK/310','09-12-2026','27AAKCR7745N1YP','6203','7400','666','666','0','09-12-2026','IMG_2331.jpg','14th GSTIN character is not Z'],
+  ['DL/77','11-12-2026','27AABCD1234E1Z5','1006','5OOO','225','225','0','11-12-2026','IMG_2349.jpg','Amount typed with letter O'],
+  ['AP/450','12-12-2026','27AAACA4321F1ZQ','2106','4200','378','378','0','12-12-2026','IMG_2355.jpg','Removed by mistake, then brought back'],
+  ['CH/901','13-12-2026','27AABCS1429B1ZB','4820','1800','162','162','0','13-12-2026','IMG_2360.jpg','Removed: personal expense']];
+ const inv=R.map(([no,date,sup,hsn,taxable,cgst,sgst,igst,on,file,note],j)=>({id:'I'+(S.seq++),stage:'pending',source:'bill',file,note,created:T(on,9+j%8,(j*7)%60),no,date,sup:normG(sup),buy:B,hsn,taxable,cgst,sgst,igst,_raw:sup}));
+ S.inv=inv;evalAll();const by=no=>inv.find(i=>i.no===no);
+ inv.forEach(i=>{const e=EV.get(i.id);L(i.created,3,'upload',i,`Added from bill photo/PDF "${i.file}" · ${e.ok?'Compliant':'Needs fix'}`,null,pickF(i));
+  if(i._raw!==i.sup)L(i.created+20000,3,'re-check',i,"Seller's GST number was typed in lowercase; converted to uppercase automatically · Compliant",{sup:i._raw},{sup:i.sup});
+  delete i._raw});
+ // fixed after edit
+ const rt=by('RT/2026/0412');L(rt.created+60000,3,'re-check',rt,'Needs fix: HSN code is not valid');
+ L(rt.created+300000,3,'edit',rt,'Changed HSN code',{hsn:'482O'},{hsn:'4820'});L(rt.created+302000,3,'re-check',rt,'Compliant');
+ // edit then undo
+ const ms=by('MS/552');L(T('03-12-2026',18,5),3,'edit',ms,'Changed SGST',{sgst:'1640.5'},{sgst:'1638'});L(T('03-12-2026',18,6),3,'undo',null,'Undid edit of MS/552 (bill really shows ₹1,640.50; asking supplier)');
+ // removed + restored
+ const ap=by('AP/450');ap.stage='cancelled';L(T('12-12-2026',16,10),3,'cancel',ap,'Reason: Thought it was a duplicate',{stage:'pending'},{stage:'cancelled'});
+ ap.stage='pending';L(T('12-12-2026',16,40),3,'restore',ap,'Restored (was cancelled: Thought it was a duplicate)',{stage:'cancelled'},{stage:'pending'});
+ const ch=by('CH/901');ch.stage='cancelled';ch.reason='Personal expense, not a business bill';L(T('13-12-2026',19,2),3,'cancel',ch,'Reason: Personal expense, not a business bill',{stage:'pending'},{stage:'cancelled'});
+ // shares with CA
+ L(T('01-11-2026',11,15),3,'share',null,'Shared 4 bills for October 2026 with CA (ca.mehta@example.com)');
+ const er=by('ER/7781');L(T('11-11-2026',12,30),3,'share',er,'Shared bill with CA (WhatsApp)');
+ // finance-team side activity
+ const ss=by('SS/1021'),ht=by('HT-552'),dup=by('SS/1041');
+ ss.stage='sent';L(T('06-10-2026',10,20),0,'send for review',ss,'Sent for review',{stage:'pending'},{stage:'sent'});
+ ht.stage='confirmed';L(T('20-10-2026',9,45),0,'send for review',ht,'Sent for review',{stage:'pending'},{stage:'sent'});L(T('20-10-2026',15,0),2,'review',null,'Opened review summary for 1 invoice');L(T('20-10-2026',15,1),2,'confirm',ht,'Confirmed · compliant',{stage:'sent'},{stage:'confirmed'});
+ S.com.push({id:'C'+(S.seq++),invId:er.id,t:T('12-11-2026',11,0),user:PEOPLE[1].n,role:PEOPLE[1].r,text:'@Accounts executive supplier says IGST was added by mistake. Corrected bill expected this week.',mentions:['Accounts executive']});
+ L(T('12-11-2026',11,0),1,'comment',er,'Commented and mentioned Accounts executive');
+ S.com.push({id:'C'+(S.seq++),invId:dup.id,t:T('23-11-2026',10,5),user:PEOPLE[0].n,role:PEOPLE[0].r,text:'@Reviewer same bill photographed twice? Amounts and date match except the separator.',mentions:['Reviewer']});
+ L(T('23-11-2026',10,5),0,'comment',dup,'Commented and mentioned Reviewer');
+ S.log.sort((a,b)=>b.t-a.t);S.seeded=true;
+}
+
+/* ---------- CSV ---------- */
+function parseCSV(t){const rows=[];let r=[],f='',q=false;t=t.replace(/^﻿/,'');for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()))}
+function mapHead(h){h=h.toLowerCase().replace(/[^a-z]/g,'');if(h.includes('supplier')||h.includes('seller'))return'sup';if(h.includes('buyer')||h.includes('recipient'))return'buy';if(h.includes('hsn'))return'hsn';if(h.includes('taxable'))return'taxable';if(h.includes('cgst'))return'cgst';if(h.includes('sgst')||h.includes('utgst'))return'sgst';if(h.includes('igst'))return'igst';if(h.includes('date'))return'date';if(h.includes('invoice')||h.includes('bill'))return'no';return null}
+function importCSV(text,name,source){
+ const rows=parseCSV(text);if(rows.length<2)return toast('That file has no invoice rows. Check it has a header row and at least one invoice.');
+ const map=rows[0].map(mapHead),missing=FIELDS.filter(([k])=>!map.includes(k)).map(f=>f[1]);
+ if(missing.length)return modal({title:'Some columns are missing',body:`<p>We couldn't find these columns in <b>${esc(name)}</b>: ${missing.map(esc).join(', ')}.</p><p class="mute">The first row should name the columns: invoice number, invoice date, supplier GSTIN, buyer GSTIN, HSN code, taxable value, CGST, SGST, IGST.</p>`,ok:'OK',cancel:false});
+ const made=addInvoices(rows.slice(1).map(r=>{const o={};map.forEach((k,j)=>{if(k)o[k]=r[j]??''});return o}),source,name),bad=made.filter(i=>!EV.get(i.id).ok).length;
+ if(S.mode==='smb'){S.sv='month';S.smon=null}else S.tab='dashboard';
+ render();toast(`${made.length} ${S.mode==='smb'?'bills':'invoices'} added · ${bad} need ${S.mode==='smb'?'attention':'a fix'}`,true);
+}
+const csvCell=v=>/[",\n]/.test(String(v??''))?`"${String(v).replace(/"/g,'""')}"`:String(v??'');
+const strip=h=>String(h).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+function issuesCSV(list){const head=[...FIELDS.map(f=>f[1]),'Status','Issues','Explanation','Suggested fixes'];
+ return [head.map(csvCell).join(',')].concat(list.map(i=>{const e=EV.get(i.id);return [...FIELDS.map(([k])=>i[k]),e.ok?'Compliant':'Needs fix',e.iss.map(x=>x.t).join(' | '),e.iss.map(x=>strip(x.p)).join(' | '),e.iss.map(x=>x.x).join(' | ')].map(csvCell).join(',')})).join('\n')}
+
+/* ---------- bill reading ---------- */
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+const within=(p,ms)=>Promise.race([Promise.resolve(p).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),ms))]);
+async function pdfToPng(file){if(!window.pdfjsLib){await loadScript(PDFJS+'pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js'}
+ const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,pg=await doc.getPage(1),vp=pg.getViewport({scale:1.6}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+ await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return await new Promise(r=>c.toBlob(r,'image/png'))}
+function sampleBillImg(f){const t=(x,y,s,txt,w='400',c='#222',ff='Arial')=>`<text x="${x}" y="${y}" font-family="${ff}" font-size="${s}" font-weight="${w}" fill="${c}">${esc(txt)}</text>`;
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="720" viewBox="0 0 600 720"><rect width="600" height="720" fill="#FFFDF7"/>${t(36,62,26,'Ravi Traders','700','#1b2a4a','Georgia')}${t(36,86,13,'12, Station Road, Pune 411001','400','#555')}${t(36,106,13,'GSTIN: '+f.sup,'400','#333')}${t(400,62,18,'TAX INVOICE','700')}<line x1="36" y1="124" x2="564" y2="124" stroke="#999"/>${t(36,152,14,'Invoice No: '+f.no)}${t(380,152,14,'Date: '+f.date)}${t(36,186,13,'Bill to: Your Business Pvt Ltd','600')}${t(36,206,13,'GSTIN: '+f.buy)}<rect x="36" y="232" width="528" height="30" fill="#EEF1F6"/>${t(46,252,13,'Description','600')}${t(330,252,13,'HSN','600')}${t(400,252,13,'Qty','600')}${t(470,252,13,'Amount','600')}${t(46,290,14,'Notebooks A4 (200 pages)')}${t(330,290,14,f.hsn)}${t(400,290,14,'120')}${t(470,290,14,(+f.taxable||0).toLocaleString('en-IN')+'.00')}<line x1="36" y1="318" x2="564" y2="318" stroke="#ccc"/>${t(330,350,14,'Taxable value')}${t(470,350,14,(+f.taxable||0).toLocaleString('en-IN')+'.00')}${t(330,376,14,'CGST @ 9%')}${t(470,376,14,f.cgst+'.00')}${t(330,402,14,'SGST @ 9%')}${t(470,402,14,f.sgst+'.00')}${t(330,428,14,'IGST')}${t(470,428,14,f.igst)}<line x1="330" y1="444" x2="564" y2="444" stroke="#999"/>${t(330,472,16,'Total','700')}${t(470,472,16,((+f.taxable||0)+(+f.cgst||0)+(+f.sgst||0)+(+f.igst||0)).toLocaleString('en-IN')+'.00','700')}${t(380,620,13,'For Ravi Traders','400','#555')}<path d="M392 590c20-24 34 10 52-8s26 4 44-10" stroke="#2a3f8f" stroke-width="2" fill="none"/>${t(380,640,12,'Authorised signatory','400','#777')}</svg>`;
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
+async function onBill(file){
+ if(!file)return;const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);
+ if(!isPdf&&!/^image\//.test(file.type))return toast('Please choose a photo (JPG, PNG) or a PDF of the bill.');
+ dropBill();bill={name:file.name,url:isPdf?'':URL.createObjectURL(file),blob:!isPdf,f:{},st:'reading',ok:false};render();
+ let img=isPdf?null:file;
+ if(isPdf){try{img=await pdfToPng(file);bill.url=URL.createObjectURL(img);bill.blob=true}catch(e){bill.pdfFail=true}}
+ const got=img&&online?await within(readBill(img),60000):null;
+ if(!bill)return;
+ const useful=got&&FIELDS.some(([k])=>String(got[k]??'').trim());
+ bill.st=useful?'ai':'sample';bill.f=Object.fromEntries(FIELDS.map(([k])=>[k,String((useful?got:SAMPLE_BILL)[k]??'').trim()]));
+ bill.f.sup=normG(bill.f.sup);bill.f.buy=normG(bill.f.buy);bill.f.date=normDate(bill.f.date);render();
+}
+/* Shrink the picture to a JPEG under the API's size limit, then ask the server to read it. */
+async function readBill(blob){
+ let type=blob.type,data;
+ try{const bm=await createImageBitmap(blob),sc=Math.min(1,2000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bm,0,0,c.width,c.height);blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));type='image/jpeg'}catch(e){}
+ data=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(blob)});
+ const r=await fetch('api/extract',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({media_type:type,data})});
+ if(!r.ok)return null;return await r.json();
+}
+function sampleBill(){dropBill();bill={name:'Sample bill',url:sampleBillImg(SAMPLE_BILL),f:{...SAMPLE_BILL},st:'demo',ok:false};render()}
+function dropBill(){if(bill?.blob&&bill.url)URL.revokeObjectURL(bill.url);bill=null}
+function vVerify(plain){
+ if(!bill)return '';
+ const fields=FIELDS.map(([k,l])=>`<label class="fld v"><span class="vlab">${esc(plain?PLAIN[k]:l)} <span class="chip o">Extracted — please verify</span></span><input data-bf="${k}" value="${esc(bill.f[k]??'')}" ${k==='sup'||k==='buy'?'style="text-transform:uppercase"':''} ${NUMF.includes(k)?'inputmode="decimal"':''} ${k==='date'?'placeholder="DD-MM-YYYY"':''}></label>`).join('');
+ const note=bill.st==='ai'?'These were read automatically from the bill. Handwriting and faint print can be misread, so check every field.':bill.st==='demo'?'This is a <b>sample bill</b> to try things out. The fields below were read from it; check them against the picture.':'Automatic reading isn\'t available here, so these are <b>sample values</b>. Replace each field with what is printed on your bill.';
+ return `<div class="bill"><div class="prev">${bill.st==='demo'?'<span class="chip o tag">Sample bill</span>':''}${bill.url?`<img src="${bill.url}" alt="Uploaded bill">`:`<p class="mute" style="padding:20px;text-align:center">${bill.pdfFail?'The PDF preview could not be shown here. Open the PDF on your computer next to this form.':'Preparing preview…'}</p>`}</div>
+ <div>${bill.st==='reading'?`<div style="display:flex;gap:10px;align-items:center;padding:20px;background:#fff;border-radius:6px;border:1px solid var(--line)"><span class="spin"></span>Reading the bill…</div>`:`
+  <div class="hint" style="background:var(--orbg)">${icon.warn}<p>${note}</p></div><div class="grid2">${fields}</div>
+  <label style="display:flex;gap:10px;align-items:center;margin:16px 0;font-weight:600"><input type="checkbox" id="bOk" style="min-height:0;width:22px;height:22px" ${bill.ok?'checked':''}> I have checked every field against the bill</label>
+  <div class="acts2"><button class="btn p ${plain?'xl':''}" id="bAdd" data-a="billadd" ${bill.ok?'':'disabled'}>${plain?'Check this bill':'Add invoice & run checks'}</button><button class="btn ${plain?'xl':''}" data-a="billx">Start over</button></div>`}</div></div>`;
+}
+
+/* ---------- downloads ---------- */
+function download(name,text){const u=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+async function copy(text){try{await navigator.clipboard.writeText(text);toast('Copied')}catch(e){toast('Select the text and press Ctrl+C to copy')}}
+
+/* ---------- modal / toast ---------- */
+let mCb=null;
+function modal({title,body,ok='Confirm',okClass='p',cancel='Go back',onOk,reason}){
+ mCb=onOk;$('#modal').innerHTML=`<div class="mb"><h2>${esc(title)}</h2>${body}${reason?`<label class="fld" style="margin-top:10px">${esc(reason)}<input id="mReason" autocomplete="off"></label>`:''}<div class="acts">${cancel!==false?`<button class="btn" data-a="mclose">${esc(cancel)}</button>`:''}<button class="btn ${okClass}" data-a="mok" id="mOk" ${reason?'disabled':''}>${esc(ok)}</button></div></div>`;
+ $('#modal').classList.add('on');const r=$('#mReason');if(r){r.oninput=()=>$('#mOk').disabled=!r.value.trim();r.focus()}else $('#mOk').focus();
+}
+let tT;function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${undo&&S.undo.length?'<button data-a="undo">Undo</button>':''}`;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),5000)}
+
+/* ---------- top-level render ---------- */
+function render(){
+ evalAll();const c=counts();
+ $('#seg').innerHTML=S.mode&&!showPicker?['smb','ent'].map(m=>`<button aria-pressed="${S.mode===m}" data-a="mode" data-k="${m}">${esc(ML(m))}</button>`).join(''):'';
+ $('#who').innerHTML=!S.mode||showPicker?'':S.mode==='smb'?`<span class="mute">${icon.user.replace('class="ic"','class="ic" style="vertical-align:-3px"')} ${esc(me().n)} · ${esc(me().r)}</span><button class="btn s" data-a="undo" ${S.undo.length?'':'disabled'} data-tip="${S.undo.length?esc('Undo: '+S.undo.at(-1).label):'Nothing to undo yet'}">↶ Undo</button>`
+  :`<label class="mute" for="me">Working as</label><select id="me">${PEOPLE.slice(0,3).map((p,j)=>`<option value="${j}" ${j==S.me?'selected':''}>${esc(p.n)} · ${esc(p.r)}</option>`).join('')}</select><button class="btn s" data-a="undo" ${S.undo.length?'':'disabled'} data-tip="${S.undo.length?esc('Undo: '+S.undo.at(-1).label):'Nothing to undo yet'}">↶ Undo</button>`;
+ $('#app').innerHTML=!S.mode||showPicker?vPicker():S.mode==='smb'?vSmb(c):vEnt(c);
+ if($('#tb'))rows();if($('#lb'))logRows();
+ renderPanel();save();
+}
+const hintBox=t=>S.hints&&t?`<div class="hint">${icon.bulb}<p>${t}</p><button class="lnk" data-a="hidehints">Hide tips</button></div>`:'';
+
+/* ---------- picker ---------- */
+function vPicker(){
+ const card=(m,ic,d)=>`<button class="pc ${S.mode===m?'sel':''}" data-a="setmode" data-k="${m}"><span class="pi">${ic}</span><span><h2>${esc(ML(m))}</h2><span class="d">${d}</span></span></button>`;
+ return `<div class="pick"><h1>How do you handle your GST bills?</h1><div class="pk">${card('smb',icon.cam,'One bill at a time')}${card('ent',icon.users,'Bulk invoices, team review')}</div>
+ <label class="names">Mode names<select id="styleSel">${STYLES.map(([k,s,a,b])=>`<option value="${k}" ${S.style===k?'selected':''}>${a} / ${b}</option>`).join('')}</select></label></div>`;
+}
+
+/* ---------- small business mode ---------- */
+function vSmb(c){
+ const nav=`<div class="snav"><button data-a="sv" data-k="check" aria-current="${S.sv!=='month'}">${icon.cam}Check a bill</button><button data-a="sv" data-k="month" aria-current="${S.sv==='month'}">${icon.cal}My bills${c.act.length?` (${c.act.length})`:''}</button></div>`;
+ let body,hint='';
+ if(S.sv==='result'&&byId(S.ssel)){body=vResult(byId(S.ssel));hint=sfix?'Correct the field, then press Check again.':''}
+ else if(S.sv==='month'){body=vMonth(c);hint=c.act.length?'Tap any bill to see what is wrong and how to fix it.':''}
+ else{body=bill?`<h2 style="font-size:22px;margin-bottom:12px">Check the details</h2>${vVerify(true)}`:vCheck();hint=bill?(bill.st==='reading'?'':'Compare each orange box with the bill. Fix anything that is wrong, tick the box, then press Check this bill.'):'Start here: take a photo of a bill, or upload a photo or PDF. We tell you if it is fine, or exactly what to fix.'}
+ return `<div class="smb">${nav}${hintBox(hint)}${body}</div>`;
+}
+function vCheck(){
+ return `<h1 style="font-size:clamp(26px,4vw,34px);margin:4px 0 6px">Is this bill okay for GST?</h1><p class="mute" style="margin:0 0 16px;font-size:17px">Add a bill and get a clear answer in a few seconds.</p>
+ <label class="drop" id="dzB" style="padding:36px 16px">${big(icon.up)}<b style="font-size:18px">Drop a bill photo or PDF here</b><p>Printed or handwritten · JPG, PNG or PDF</p><input type="file" id="fB" accept="image/*,application/pdf" hidden></label>
+ <div class="grid2" style="margin-top:12px"><label class="btn p xl" style="cursor:pointer">${icon.cam.replace('class="ic"','class="ic" style="color:#fff;width:20px;height:20px"')}Take a photo<input type="file" id="fCam" accept="image/*" capture="environment" hidden></label><label class="btn xl" style="cursor:pointer">${icon.up}Upload photo or PDF<input type="file" id="fB2" accept="image/*,application/pdf" hidden></label></div>
+ <p style="text-align:center;margin-top:16px"><button class="lnk" data-a="samplebill">No bill handy? Try a sample bill</button></p>`;
+}
+function vResult(i){
+ const e=EV.get(i.id),total=nz(i.taxable)+tax(i);
+ const sum=`<div class="sum">Bill <b>${esc(i.no)||'(no number)'}</b> from <span class="mono">${esc(i.sup)||'unknown seller'}</span> · ${esc(i.date)||'no date'} · total ${money(total)}</div>`;
+ const fixForm=`<div class="sec" style="margin-top:12px"><div class="grid2">${FIELDS.map(([k])=>`<label class="fld">${esc(PLAIN[k])}<input data-ef="${k}" value="${esc(i[k])}" ${k==='sup'||k==='buy'?'style="text-transform:uppercase"':''}></label>`).join('')}</div><div class="acts2" style="margin-top:14px"><button class="btn p xl" data-a="saveedit">Check again</button><button class="btn xl" data-a="canceledit">Cancel</button></div></div>`;
+ const head=e.ok?`<div class="verdict g"><h2>${icon.ok.replace('class="ic"','class="ic" style="width:30px;height:30px;color:var(--gr)"')}This bill is fine</h2>${sum}<p style="margin:8px 0 0">All checks passed. You can claim the tax on it.</p></div>`
+  :`<div class="verdict r"><h2>${icon.warn.replace('class="ic"','class="ic" style="width:30px;height:30px;color:var(--rd)"')}${e.iss.length} problem${e.iss.length>1?'s':''} to fix</h2>${sum}${e.iss.map(x=>`<div class="prob"><b class="t">${esc(x.t)}</b><p>${x.p}</p><div class="fx"><b>How to fix: </b>${esc(x.x)}</div>${x.dupIds?`<div style="margin-top:8px">${x.dupIds.map(d=>`<button class="btn s" data-a="sres" data-id="${d}">See bill ${esc(byId(d)?.no)}</button>`).join(' ')}</div>`:''}</div>`).join('')}</div>`;
+ const hist=S.log.filter(l=>l.invId===i.id).map(l=>`<div class="ev"><div class="meta">${when(l.t)} · ${esc(l.user)} (${esc(l.role)})</div><div><span class="chip">${esc(l.action)}</span> ${esc(l.details)}</div>${diffHtml(l)}</div>`).join('');
+ const histH=`<details style="margin-top:18px" ${hist?'':'hidden'}><summary style="cursor:pointer;font-weight:600;min-height:32px">History of this bill (${S.log.filter(l=>l.invId===i.id).length})</summary><div class="tl" style="margin-top:10px">${hist}</div></details>`;
+ return head+(sfix?fixForm:`<div class="acts2">${e.ok?'':`<button class="btn p xl" data-a="sfix">Fix it now</button>`}<button class="btn ${e.ok?'p':''} xl" data-a="share" data-id="${i.id}">${icon.share}Share with my CA</button><button class="btn xl" data-a="newbill">Check another bill</button></div>
+ <p style="margin-top:18px"><button class="lnk" data-a="sv" data-k="month">← See all my bills</button> · <button class="lnk" style="color:var(--rd)" data-a="cancel" data-id="${i.id}">Remove this bill</button></p>${histH}`);
+}
+const monKey=d=>{const m=String(d||'').match(/^(\d{2})-(\d{2})-(\d{4})$/);return m?`${m[3]}-${m[2]}`:'none'};
+const monName=k=>k==='none'?'No date':new Date(+k.slice(0,4),+k.slice(5)-1,1).toLocaleString('en-IN',{month:'long',year:'numeric'});
+function vMonth(c){
+ if(!c.act.length)return `<div class="empty">${big(icon.cal,'color:var(--or)')}<h3>No bills yet</h3><p>Every bill you check is saved here, month by month.</p><div class="acts2" style="justify-content:center"><button class="btn p xl" data-a="sv" data-k="check">Check your first bill</button><button class="btn xl" data-a="sample">Try with sample bills</button></div></div>`;
+ const keys=[...new Set(c.act.map(i=>monKey(i.date)))].sort((x,y)=>x==='none'?1:y==='none'?-1:y.localeCompare(x));if(!keys.includes(S.smon))S.smon=keys[0];
+ const L=c.act.filter(i=>monKey(i.date)===S.smon).sort((a,b)=>EV.get(a.id).ok-EV.get(b.id).ok),okN=L.filter(i=>EV.get(i.id).ok).length;
+ return `<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><h1 style="font-size:clamp(24px,3.5vw,30px);flex:1">My bills ${S.seeded?'<span class="chip o" style="vertical-align:middle;font-size:12px" data-tip="Preloaded demo bills: each one shows a different check or edge case, with its history." tabindex="0">Demo data</span>':''}</h1><label class="fld">Month<select id="sMon">${keys.map(k=>`<option value="${k}" ${k===S.smon?'selected':''}>${monName(k)}</option>`).join('')}</select></label></div>
+ <div class="mon"><div style="background:var(--grbg)"><b style="color:var(--gr)">${okN}</b>bill${okN===1?'':'s'} okay</div><div style="background:${L.length-okN?'var(--rdbg)':'var(--grey)'}"><b style="color:${L.length-okN?'var(--rd)':'var(--mute)'}">${L.length-okN}</b>need${L.length-okN===1?'s':''} attention</div></div>
+ <div class="acts2" style="margin-bottom:14px"><button class="btn p" data-a="sharemon">${icon.share.replace('class="ic"','class="ic" style="color:#fff"')}Share ${esc(monName(S.smon))} with my CA</button><button class="btn" data-a="sv" data-k="check">+ Check another bill</button></div>
+ <div class="blist">${L.map(i=>{const e=EV.get(i.id);return `<button class="brow" data-a="sres" data-id="${i.id}"><span class="badge ${e.ok?'ok':'bad'}">${e.ok?'Okay':'Needs attention'}</span><span class="m"><b>${esc(i.no)||'(no number)'}</b><small>${esc(i.date)||'No date'} · ${e.ok?'All checks passed':esc(e.iss[0].t)+(e.iss.length>1?` + ${e.iss.length-1} more`:'')}${i.note?` · <i>${esc(i.note)}</i>`:''}</small></span><span class="mono">${money(nz(i.taxable)+tax(i))}</span></button>`}).join('')}</div>
+ <details style="margin-top:18px"><summary style="cursor:pointer;font-weight:600;min-height:32px">Recent activity (${S.log.length})</summary><div class="tl" style="margin-top:10px">${S.log.slice(0,25).map(l=>`<div class="ev"><div class="meta">${when(l.t)} · ${esc(l.user)} (${esc(l.role)})</div><div><span class="chip">${esc(l.action)}</span> ${l.invNo?`<b>${esc(byId(l.invId)?.no||l.invNo)}</b> · `:''}${esc(l.details)}</div>${diffHtml(l)}</div>`).join('')}</div></details>
+ ${c.can.length?`<p class="mute" style="margin-top:18px;font-size:14px">${c.can.length} removed bill${c.can.length>1?'s are':' is'} kept safely. <button class="lnk" data-a="smbremoved">Show removed bills</button></p>`:''}`;
+}
+function shareText(list,title){const okN=list.filter(i=>EV.get(i.id).ok).length;
+ return `Hello,\n\nSharing my GST bills${title?` for ${title}`:''}: ${okN} okay, ${list.length-okN} need attention.\n\n`+list.map(i=>{const e=EV.get(i.id);return `• ${i.no||'(no number)'} · ${i.date||'no date'} · seller ${i.sup||'?'} · total ${money(nz(i.taxable)+tax(i))} — ${e.ok?'okay':e.iss.map(x=>x.t).join('; ')}`}).join('\n')+`\n\nThanks,\n${me().n}`}
+function shareModal(list,title){
+ const msg=shareText(list,title);
+ modal({title:'Share with my CA',body:`<label class="fld">Your CA's email or WhatsApp number (optional, for your reference)<input id="caTo" autocomplete="off"></label><label class="fld" style="margin-top:10px">Message<textarea id="caMsg" rows="9" style="width:100%;font-size:14px">${esc(msg)}</textarea></label><p class="mute" style="font-size:14px">Nothing is sent automatically. Copy the message and paste it into email or WhatsApp. <button class="lnk" data-a="cacsv">Download the bills as a spreadsheet (CSV)</button></p>`,ok:'Copy message',cancel:'Close',onOk:()=>{const to=$('#caTo').value.trim();copy($('#caMsg').value);log('share',list.length===1?list[0]:null,`Shared ${list.length===1?'bill':list.length+' bills'+(title?' for '+title:'')} with CA${to?` (${to})`:''}`);render()}});
+ window._shareList=list;
+}
+
+/* ---------- enterprise mode ---------- */
+function vEnt(c){
+ const nav=[['upload','Upload',icon.up,''],['dashboard','Dashboard',icon.grid,c.act.length],['issues','Issues',icon.warn,c.fix.length],['review','Review & confirm',icon.ok,c.sent.length],['log','Activity log',icon.clk,S.log.length],['cancelled','Cancelled / Deleted',icon.bin,c.can.length]];
+ const V={upload:vUpload,dashboard:vDash,issues:vIssues,review:vReview,log:vLog,cancelled:vCancelled}[S.tab]||vDash;
+ return `<div class="ent"><nav class="side" aria-label="Sections">${nav.map(([k,l,ic,n])=>`<button data-a="tab" data-k="${k}" aria-current="${S.tab===k}">${ic}${l}${n!==''?`<span class="n">${n}</span>`:''}</button>`).join('')}<div class="foot">Nothing is ever hard-deleted. Every action is logged with user, role and time.</div></nav><main class="em">${hintBox(entHint(c))}${V(c)}</main></div>`;
+}
+function entHint(c){
+ if(S.review)return 'Read through each invoice. Confirm unlocks after 10 seconds. You can still click Edit on any row; that restarts the timer.';
+ return ({upload:bill?'Compare each orange-outlined field with the bill, correct anything wrong, tick the box, then add it.':'Drop a CSV for many invoices at once, or a photo/PDF of one bill. New here? Click "Load sample data" to see how it works.',
+ dashboard:!c.act.length?'Start on the Upload page: drop a CSV of your invoices or load sample data.':c.fix.length?`${c.fix.length} invoice${c.fix.length>1?'s need':' needs'} a fix. Open <b>Issues</b> to work through them, biggest tax at risk first.`:c.ready.length?'All invoices pass. Send them for review, then confirm on Review & confirm.':'All caught up.',
+ issues:c.fix.length?'Worst first: the invoice with the most tax at risk is on top. Use the blue button to jump straight to the fix.':'',
+ review:c.sent.length?'Pick the invoices to confirm, then open the summary. Nothing is confirmed until you press Confirm.':'Only invoices sent for review appear here. On the Dashboard, click Send for review on a compliant invoice.',
+ log:'Every action is recorded with who did it, their role, when, and the values before and after.',
+ cancelled:'Cancelled invoices are never erased. Restore one to bring it back.'})[S.tab]||'';
+}
+function vUpload(){
+ return `<h1>Upload invoices</h1><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px">
+ <section class="sec"><h2 style="font-size:16px;margin-bottom:4px;display:flex;gap:8px;align-items:center">${icon.doc}Bulk: CSV file</h2><p class="mute" style="margin:0 0 12px;font-size:14px">Columns: invoice number, invoice date, supplier GSTIN, buyer GSTIN, HSN code, taxable value, CGST, SGST, IGST.</p>
+  <label class="drop" id="dzC">${big(icon.up)}<b>Drag and drop a CSV here</b><p>or click to choose a file</p><input type="file" id="fC" accept=".csv,text/csv" hidden></label>
+  <div class="acts2" style="margin-top:12px"><button class="btn p" data-a="sample">Load sample data</button><button class="btn" data-a="template">⬇ CSV template</button></div></section>
+ <section class="sec"><h2 style="font-size:16px;margin-bottom:4px;display:flex;gap:8px;align-items:center">${icon.cam}Single bill: photo or PDF</h2><p class="mute" style="margin:0 0 12px;font-size:14px">Printed or handwritten. You verify every field before it is added.</p>
+  <label class="drop" id="dzB">${big(icon.up)}<b>Drop a photo or PDF of the bill</b><p>JPG, PNG or PDF · or click to choose</p><input type="file" id="fB" accept="image/*,application/pdf" hidden></label>
+  <p style="margin:10px 0 0"><button class="lnk" data-a="samplebill">Try a sample bill</button></p></section></div>
+ ${bill?`<section class="sec" style="margin-top:16px"><h2 style="font-size:16px;margin-bottom:12px">Verify: ${esc(bill.name)}</h2>${vVerify(false)}</section>`:''}`;
+}
+function vDash(c){
+ const cards=[['Total invoices',c.act.length,'','all',icon.doc,'Every invoice currently in the system. Cancelled ones are not counted.'],['Compliant',c.ok,'g','ok',icon.ok,'Passed all 7 checks. Ready to send for review.'],['Needs fix',c.fix.length,'r','fix',icon.warn,'Failed at least one check. Open Issues to fix them, worst first.'],['Possible duplicates',c.dup,'o','dup',icon.cp,'Invoices sharing a supplier GSTIN and invoice number with another one (case, spaces, / and - ignored).'],['Tax at risk',money(c.risk),'r','fix',icon.rs,'Total tax (CGST + SGST + IGST) on needs-fix invoices only. This is the input tax credit you could lose if they are not fixed.']];
+ const cardsH=`<div class="cards">${cards.map(([l,v,cl,f,ic,t])=>`<button class="card ${cl}" data-a="cardf" data-k="${f}" data-tip="${esc(t)}" aria-label="${esc(l)}: ${esc(v)}. ${esc(t)}"><div class="l">${ic}${l}<span style="margin-left:auto" aria-hidden="true">ⓘ</span></div><div class="v mono">${v}</div></button>`).join('')}</div>`;
+ if(!c.act.length)return `<h1>Dashboard</h1>${cardsH}<div class="empty">${big(icon.up,'color:var(--or)')}<h3>No invoices yet</h3><p>Upload a CSV or a bill and every invoice is checked automatically.</p><div class="acts2" style="justify-content:center"><button class="btn p" data-a="tab" data-k="upload">Go to Upload</button><button class="btn" data-a="sample">Load sample data</button></div></div>`;
+ const buyers=[...new Set(c.act.map(i=>i.buy).filter(Boolean))].sort();
+ return `<h1>Dashboard</h1>${cardsH}<div class="sec"><div class="bar">
+  <label class="f">Status<select id="fSt"><option value="all">All statuses</option><option value="ok">Compliant</option><option value="fix">Needs fix</option><option value="dup">Possible duplicates</option></select></label>
+  <label class="f">Buyer GSTIN<select id="fBuy"><option value="all">All buyers</option>${buyers.map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('')}</select></label>
+  <label class="f">Search<input id="fQ" placeholder="Invoice no. or supplier" value="${esc(S.f.q)}"></label><span class="sp"></span>
+  <button class="btn" data-a="export" ${c.fix.length?'':'disabled'} data-tip="Saves a CSV of every needs-fix invoice with its issues and suggested fixes.">⬇ Download issues report</button>
+  <button class="btn" data-a="sendall" ${c.ready.length?'':'disabled'} data-tip="Sends every compliant, not-yet-reviewed invoice to Review & confirm.">Send all compliant (${c.ready.length})</button>
+ </div><div id="cnt" class="mute" style="font-size:13px;margin-bottom:8px"></div>
+ <table class="stack fit"><colgroup><col style="width:15%"><col style="width:10%"><col style="width:15%"><col style="width:15%"><col style="width:11%"><col style="width:12%"><col style="width:10%"><col style="width:12%"></colgroup><thead><tr><th>Invoice no.</th><th>Date</th><th>Supplier GSTIN</th><th>Buyer GSTIN</th><th class="r">Total tax</th><th>Status</th><th>Stage</th><th>Action</th></tr></thead><tbody id="tb"></tbody></table></div>`;
+}
+function rows(){
+ $('#fSt').value=S.f.st;const fb=$('#fBuy');fb.value=[...fb.options].some(o=>o.value===S.f.buy)?S.f.buy:'all';const q=S.f.q.trim().toUpperCase();
+ const list=S.inv.filter(i=>{if(i.stage==='cancelled')return false;const e=EV.get(i.id);if(S.f.st==='ok'&&!e.ok)return false;if(S.f.st==='fix'&&e.ok)return false;if(S.f.st==='dup'&&!e.dup)return false;if(fb.value!=='all'&&i.buy!==fb.value)return false;if(q&&!(i.no.toUpperCase().includes(q)||i.sup.includes(q)))return false;return true});
+ $('#cnt').textContent=`Showing ${list.length} of ${counts().act.length} invoices`+(list.length?' · click any row for details':'');
+ $('#tb').innerHTML=list.length?list.map(i=>{const e=EV.get(i.id);const act=i.stage==='pending'?(e.ok?`<button class="btn s p" data-a="send" data-id="${i.id}">Send for review</button>`:`<span class="mute" style="font-size:12.5px" data-tip="Fix the issues first; only compliant invoices can be sent for review." tabindex="0">Fix first</span>`):i.stage==='sent'?`<button class="btn s" data-a="unsend" data-id="${i.id}">Withdraw</button>`:'';
+  return `<tr class="cl ${e.ok?'':'rf'}" data-a="open" data-id="${i.id}" tabindex="0"><td title="${esc(i.no)}"><b>${esc(i.no)||'<i class="mute">blank</i>'}</b></td><td class="mono">${esc(i.date)||'<i style="color:var(--rd)">blank</i>'}</td><td class="mono" title="${esc(i.sup)}">${esc(i.sup)}</td><td class="mono" title="${esc(i.buy)}">${esc(i.buy)}</td><td class="r mono">${money(tax(i))}</td><td class="w"><span class="badge ${e.ok?'ok':'bad'}">${e.ok?'Compliant':'Needs fix'}</span>${e.ok?'':`<div class="mute" style="font-size:12px">${e.iss.length} issue${e.iss.length>1?'s':''}${e.dup?' · <span style="color:#A84F00">duplicate?</span>':''}</div>`}</td><td class="w">${pill(i.stage)}</td><td class="w">${act}</td></tr>`}).join(''):`<tr><td colspan="8" class="w"><div class="mute" style="text-align:center;padding:24px">No invoices match these filters. <button class="btn s" data-a="clearf">Clear filters</button></div></td></tr>`;
+}
+function vIssues(c){
+ const L=[...c.fix].sort((a,b)=>tax(b)-tax(a));
+ if(!L.length)return `<h1>Issues</h1><div class="empty">${big(icon.ok,'color:var(--gr)')}<h3>No issues</h3><p>${c.act.length?'Every invoice passes all checks. Nice work.':'Upload invoices and anything that needs fixing shows up here, worst first.'}</p><button class="btn p" data-a="tab" data-k="${c.act.length?'dashboard':'upload'}">${c.act.length?'Go to Dashboard':'Go to Upload'}</button></div>`;
+ return `<div class="bar"><div><h1 style="margin:0">Issues</h1><div class="mute" style="font-size:14px">${L.length} invoice${L.length>1?'s':''} · <b style="color:var(--rd)">${money(c.risk)}</b> tax at risk · sorted worst first</div></div><span class="sp"></span><button class="btn" data-a="export">⬇ Download issues report</button></div>
+ <div class="ilist">${L.map(i=>{const e=EV.get(i.id),x=e.iss[0];return `<div class="icard" data-a="open" data-id="${i.id}" tabindex="0" role="button" aria-label="Open ${esc(i.no)}"><div class="ih"><b>${esc(i.no)||'(no number)'}</b><span class="mono mute" style="font-size:14px">${esc(i.sup)||'no supplier GSTIN'}</span><span class="sp" style="flex:1"></span>${pill(i.stage)}</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="rchip">${esc(SHORT[x.k])} · ${money(tax(i))} at risk</span>${e.iss.length>1?`<span class="mute" style="font-size:13px">+ ${e.iss.slice(1).map(y=>esc(SHORT[y.k])).join(', ')}</span>`:''}</div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn p s" data-a="mainfix" data-id="${i.id}">${esc(ACTION[x.k])}</button><button class="lnk" data-a="opencom" data-id="${i.id}">${icon.chat.replace('class="ic"','class="ic" style="color:var(--blue2);vertical-align:-3px"')} Comment${S.com.filter(m=>m.invId===i.id).length?` (${S.com.filter(m=>m.invId===i.id).length})`:''}</button></div></div>`}).join('')}</div>`;
+}
+function vReview(c){
+ const pend=c.sent;
+ if(!S.review){
+  if(!pend.length)return `<h1>Review & confirm</h1><div class="empty"><h3>Nothing sent for review yet</h3><p>${c.ready.length?`${c.ready.length} compliant invoice${c.ready.length>1?'s are':' is'} waiting. Click Send for review on the Dashboard.`:c.act.length?'Fix the red invoices first, then send compliant ones for review.':'Upload some invoices first.'}</p><button class="btn p" data-a="tab" data-k="${c.act.length?'dashboard':'upload'}">${c.act.length?'Go to Dashboard':'Go to Upload'}</button></div>`;
+  if(!S.pick)S.pick=pend.map(i=>i.id);S.pick=S.pick.filter(id=>pend.some(i=>i.id===id));
+  return `<h1>Review & confirm</h1><div class="sec"><div class="bar"><div><b>Choose invoices to confirm</b><div class="mute" style="font-size:14px">You will see a summary before anything is confirmed.</div></div><span class="sp"></span><button class="btn s" data-a="pickall">Select all</button><button class="btn s" data-a="pickok">Only compliant</button><button class="btn p" data-a="openreview" ${S.pick.length?'':'disabled'}>Review before confirming (${S.pick.length})</button></div>
+  <table class="stack"><thead><tr><th></th><th>Invoice no.</th><th>Supplier GSTIN</th><th class="r">Tax</th><th>Status</th><th></th></tr></thead><tbody>${pend.map(i=>{const e=EV.get(i.id);return `<tr><td><input type="checkbox" data-pk="${i.id}" ${S.pick.includes(i.id)?'checked':''} style="min-height:0;width:20px;height:20px" aria-label="Select ${esc(i.no)}"></td><td><b>${esc(i.no)}</b></td><td class="mono">${esc(i.sup)}</td><td class="r mono">${money(tax(i))}</td><td><span class="badge ${e.ok?'ok':'bad'}">${e.ok?'Compliant':'Needs fix'}</span></td><td><button class="btn s" data-a="unsend" data-id="${i.id}">Withdraw</button></td></tr>`}).join('')}</tbody></table></div>`;
+ }
+ const list=S.review.ids.map(byId).filter(i=>i&&i.stage==='sent'),wi=list.filter(i=>!EV.get(i.id).ok);
+ return `<h1>Review before confirming</h1><div class="sec">
+  <div class="cards" style="margin-bottom:12px"><div class="card" style="background:#fff"><div class="l">${icon.doc}Invoices</div><div class="v">${list.length}</div></div><div class="card" style="background:#fff"><div class="l">${icon.rs}Taxable value</div><div class="v mono" style="font-size:22px">${money(list.reduce((a,i)=>a+nz(i.taxable),0))}</div></div><div class="card" style="background:#fff"><div class="l">${icon.rs}Total tax</div><div class="v mono" style="font-size:22px">${money(list.reduce((a,i)=>a+tax(i),0))}</div></div><div class="card ${wi.length?'r':'g'}" style="background:#fff"><div class="l">${icon.warn}Leftover issues</div><div class="v">${wi.length}</div></div></div>
+  ${wi.length?`<div class="hint" style="background:var(--rdbg)">${icon.warn}<p><b>${wi.length} invoice${wi.length>1?'s still have':' still has'} issues.</b> You can still confirm, but ${money(wi.reduce((a,i)=>a+tax(i),0))} of tax may be rejected. Click Edit to fix first.</p></div>`:''}
+  <table class="stack"><thead><tr><th>Invoice no.</th><th>Supplier GSTIN</th><th class="r">Tax</th><th>Leftover issues</th><th></th></tr></thead><tbody>${list.map(i=>{const e=EV.get(i.id);return `<tr class="${e.ok?'':'rf'}"><td><b>${esc(i.no)}</b></td><td class="mono">${esc(i.sup)}</td><td class="r mono">${money(tax(i))}</td><td>${e.ok?'<span class="badge ok">None</span>':e.iss.map(x=>`<div style="color:var(--rd);font-size:14px">• ${esc(x.t)}</div>`).join('')}</td><td><button class="btn s" data-a="openedit" data-id="${i.id}">Edit</button></td></tr>`}).join('')}</tbody></table>
+  <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap;align-items:center"><span class="mute" style="font-size:14px;display:flex;gap:6px;align-items:center" id="cdNote">${icon.clk}<span></span></span><button class="btn" data-a="closereview">← Back and edit</button><button class="btn p cd" id="cbtn" data-a="confirm" disabled>Confirm</button></div></div>`;
+}
+function vCancelled(c){
+ if(!c.can.length)return `<h1>Cancelled / Deleted</h1><div class="empty"><h3>Nothing cancelled</h3><p>When you cancel or delete an invoice it moves here instead of being erased, so it can always be restored.</p></div>`;
+ return `<h1>Cancelled / Deleted</h1><div class="sec"><table class="stack"><thead><tr><th>Invoice no.</th><th>Supplier GSTIN</th><th class="r">Tax</th><th>Cancelled by</th><th>Reason</th><th></th></tr></thead><tbody>${c.can.map(i=>{const l=S.log.find(x=>x.invId===i.id&&x.action==='cancel');return `<tr class="cl" data-a="open" data-id="${i.id}"><td><b>${esc(i.no)}</b></td><td class="mono">${esc(i.sup)}</td><td class="r mono">${money(tax(i))}</td><td>${l?`${esc(l.user)} · ${esc(l.role)}<div class="mute" style="font-size:12px">${when(l.t)}</div>`:''}</td><td>${esc(i.reason||'')}</td><td><button class="btn s" data-a="restore" data-id="${i.id}">Restore</button></td></tr>`}).join('')}</tbody></table></div>`;
+}
+const ACTS=['upload','edit','re-check','send for review','withdraw','cancel','restore','review','confirm','undo','comment','share','export'];
+function vLog(){
+ if(!S.log.length)return `<h1>Activity log</h1><div class="empty"><h3>No activity yet</h3><p>Uploads, edits, re-checks, cancellations, restores, confirmations, undos and comments are all recorded here.</p></div>`;
+ const invs=[...new Map(S.log.filter(l=>l.invId).map(l=>[l.invId,byId(l.invId)?.no||l.invNo])).entries()];
+ return `<h1>Activity log</h1><div class="sec"><div class="bar"><label class="f">Invoice<select id="lInv"><option value="all">All invoices</option>${invs.map(([id,no])=>`<option value="${id}" ${S.lf.inv===id?'selected':''}>${esc(no)}</option>`).join('')}</select></label><label class="f">Action<select id="lAct"><option value="all">All actions</option>${ACTS.map(a=>`<option ${S.lf.act===a?'selected':''}>${a}</option>`).join('')}</select></label><span class="sp"></span><button class="btn" data-a="exportlog">⬇ Download log</button></div>
+ <div class="scroll"><table><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Invoice</th><th>Details</th><th>Before → after</th></tr></thead><tbody id="lb"></tbody></table></div></div>`;
+}
+const sv=(k,v)=>k==='stage'&&STG[v]?STG[v][0]:v;
+function diffHtml(l){if(!l.before&&!l.after)return '';const ks=[...new Set([...Object.keys(l.before||{}),...Object.keys(l.after||{})])];
+ if(!l.before)return `<div class="diff">${ks.map(k=>`${esc(LAB[k]||k)}: <ins>${esc(l.after[k])||'(blank)'}</ins>`).join('<br>')}</div>`;
+ return `<div class="diff">${ks.map(k=>`${esc(LAB[k]||k)}: <s>${esc(sv(k,l.before?.[k]))||'(blank)'}</s> → <ins>${esc(sv(k,l.after?.[k]))||'(blank)'}</ins>`).join('<br>')}</div>`}
+function logRows(){
+ const L=S.log.filter(l=>(S.lf.inv==='all'||l.invId===S.lf.inv)&&(S.lf.act==='all'||l.action===S.lf.act));
+ $('#lb').innerHTML=L.length?L.map(l=>`<tr><td class="mono" style="white-space:nowrap">${when(l.t)}</td><td>${esc(l.user)}<div class="mute" style="font-size:12px">${esc(l.role)}</div></td><td><span class="chip ${l.action==='cancel'?'o':l.action==='confirm'?'b':''}">${esc(l.action)}</span>${l.afterReview?' <span class="chip o" data-tip="Made while the review summary was open">after review</span>':''}</td><td>${l.invId?`<button class="btn s" data-a="open" data-id="${l.invId}">${esc(byId(l.invId)?.no||l.invNo)}</button>`:'—'}</td><td style="font-size:14px">${esc(l.details)}</td><td style="min-width:200px">${diffHtml(l)}</td></tr>`).join(''):`<tr><td colspan="6" class="mute" style="text-align:center;padding:20px">No entries match these filters.</td></tr>`;
+}
+
+/* ---------- drawer ---------- */
+function hlMentions(t){let h=esc(t);[...ROLES,'Business owner'].forEach(r=>{h=h.split('@'+esc(r)).join(`<span class="men">@${esc(r)}</span>`)});return h}
+function renderPanel(){
+ const P=$('#panel'),V=$('#veil'),i=S.mode==='ent'&&!showPicker&&sel&&byId(sel);
+ if(!i){P.classList.remove('on');V.classList.remove('on');P.innerHTML='';return}
+ const e=EV.get(i.id),can=i.stage==='cancelled';
+ const facts=FIELDS.map(([k,l])=>`<div><span>${esc(l)}</span><b class="mono">${NUMF.includes(k)&&String(i[k]).trim()!==''&&!isNaN(num(i[k]))?money(num(i[k])):esc(i[k])||'<i style="color:var(--rd)">blank</i>'}</b></div>`).join('');
+ const form=`<div class="grid2">${FIELDS.map(([k,l])=>`<label class="fld">${esc(l)}<input data-ef="${k}" value="${esc(i[k])}" ${k==='sup'||k==='buy'?'style="text-transform:uppercase"':''} ${k==='date'?'placeholder="DD-MM-YYYY"':''}></label>`).join('')}</div><div class="acts2" style="margin-top:12px"><button class="btn p" data-a="saveedit">Save & re-check</button><button class="btn" data-a="canceledit">Discard changes</button></div>`;
+ const tl=[...S.com.filter(x=>x.invId===i.id).map(x=>({...x,kind:'c'})),...S.log.filter(x=>x.invId===i.id&&x.action!=='comment').map(x=>({...x,kind:'a'}))].sort((a,b)=>b.t-a.t);
+ P.innerHTML=`<div class="ph"><div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2>${esc(i.no)||'Untitled invoice'}</h2><span class="badge ${e.ok?'ok':'bad'}">${e.ok?'Compliant':'Needs fix'}</span>${pill(i.stage)}</div><div class="mute" style="font-size:13px;margin-top:3px">${esc(i.sup)} · ${money(tax(i))} tax${e.ok?'':' at risk'}</div></div><button class="btn s x" data-a="close" aria-label="Close panel">✕</button></div>
+ <div class="pb">
+  ${e.ok?`<div class="allok">✓ All checks passed. ${i.stage==='pending'?'Send it for review when ready.':i.stage==='sent'?'It is waiting on Review & confirm.':''}</div>`:`<h3 style="margin-top:0">${icon.warn} What needs fixing (${e.iss.length})</h3>${e.iss.map(x=>`<div class="iss"><span class="tt">${esc(x.t)}</span><p>${x.p}</p><div class="fx"><b>Suggested fix: </b>${esc(x.x)}</div>${x.dupIds?`<div style="margin-top:8px">${x.dupIds.map(d=>`<button class="btn s" data-a="open" data-id="${d}">Open ${esc(byId(d)?.no)}</button>`).join(' ')}</div>`:''}</div>`).join('')}`}
+  ${can?`<div class="hint" style="background:var(--orbg);margin-top:12px">${icon.warn}<p>Cancelled${i.reason?`: "${esc(i.reason)}"`:''}. It is kept here and can be restored.</p></div>`:''}
+  <div class="acts2" style="margin-top:12px">${can?`<button class="btn p" data-a="restore" data-id="${i.id}">Restore invoice</button>`:`${editing?'':`<button class="btn p" data-a="edit">✎ Edit & re-check</button>`}${i.stage==='pending'?(e.ok?`<button class="btn" data-a="send" data-id="${i.id}">Send for review</button>`:`<button class="btn" disabled data-tip="Fix the issues first">Send for review</button>`):i.stage==='sent'?`<button class="btn" data-a="unsend" data-id="${i.id}">Withdraw from review</button>`:''}<button class="btn d" data-a="cancel" data-id="${i.id}">Cancel / delete</button>`}</div>
+  <h3>${icon.doc} Invoice details</h3>${editing&&!can?form:`<div class="facts">${facts}</div>`}
+  <h3>${icon.ok} Checks</h3>${CHECKS.map(([k,n,t])=>{const r=e.res[k];return `<div class="chk"><span class="m" style="color:${r===1?'var(--gr)':r===0?'var(--rd)':'var(--mute)'}">${r===1?'✓':r===0?'✕':'–'}</span><span style="flex:1">${n}${r==null?' <span class="mute" style="font-size:12px">(skipped until filled in)</span>':''}</span>${tip(t)}</div>`}).join('')}
+  <h3 id="comHead">${icon.chat} Comments & activity</h3>
+  <textarea id="cTxt" rows="3" style="width:100%" placeholder="Write a comment. Tap a role below to @mention them."></textarea>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 4px"><span class="mute" style="font-size:12.5px">Mention:</span>${ROLES.filter(r=>r!==me().r).map(r=>`<button class="btn s" data-a="mention" data-n="${esc(r)}">@${esc(r)}</button>`).join('')}<span style="flex:1"></span><button class="btn p s" data-a="comment">Post</button></div>
+  <div class="mute" style="font-size:12.5px;display:flex;gap:5px;align-items:center;margin-bottom:14px">${icon.eye.replace('class="ic"','class="ic" style="color:var(--mute);width:14px;height:14px"')}Visible to everyone in this thread</div>
+  <div class="tl">${tl.length?tl.map(x=>x.kind==='c'?`<div class="ev c"><div class="meta"><b style="color:var(--ink)">${esc(x.user)}</b> · ${esc(x.role)} · ${when(x.t)}</div><div class="bub">${hlMentions(x.text)}</div></div>`:`<div class="ev"><div class="meta">${when(x.t)} · ${esc(x.user)} (${esc(x.role)})</div><div><span class="chip">${esc(x.action)}</span> ${esc(x.details)}</div>${diffHtml(x)}</div>`).join(''):'<p class="mute">No activity yet.</p>'}</div>
+ </div>`;
+ P.classList.add('on');V.classList.add('on');
+}
+
+/* ---------- actions ---------- */
+function openInv(id,mode){sel=id;editing=mode==='edit';renderPanel();
+ if(mode==='edit'){const f=EV.get(id)?.iss[0]?.f;($(`[data-ef="${f}"]`)||$('[data-ef]'))?.focus()}
+ if(mode==='com'){$('#comHead')?.scrollIntoView({block:'start'});$('#cTxt')?.focus()}}
+function doEdit(){
+ const i=byId(S.mode==='smb'?S.ssel:sel);if(!i)return;const nv={};
+ $$('[data-ef]').forEach(el=>{let v=el.value.trim();const k=el.dataset.ef;if(k==='sup'||k==='buy')v=normG(v);if(k==='date')v=normDate(v);nv[k]=v});
+ const before={},after={};for(const [k] of FIELDS)if(String(i[k])!==nv[k]){before[k]=i[k];after[k]=nv[k]}
+ const wasOk=EV.get(i.id).ok,inRev=!!S.review&&S.review.ids.includes(i.id),ch=Object.keys(after).length;
+ if(ch){pushUndo(`edit of ${i.no}`);Object.assign(i,nv);const re=i.stage==='confirmed';if(re)i.stage='pending';
+  log('edit',i,`Changed ${Object.keys(after).map(k=>LAB[k]).join(', ')}${re?' · moved back to Not reviewed':''}`,before,after,inRev?{afterReview:true}:null);if(inRev)S.review.start=Date.now()}
+ evalAll();const e=EV.get(i.id);
+ log('re-check',i,`${e.ok?'Compliant':`Needs fix: ${e.iss.map(x=>x.t).join('; ')}`}${ch?'':' (no changes)'}`,null,null,inRev?{afterReview:true}:null);
+ editing=false;sfix=false;render();
+ toast(e.ok?(wasOk?'Saved. Still fine.':S.mode==='smb'?'Fixed! This bill is now fine.':'Fixed! Now compliant.'):`Checked again: ${e.iss.length} problem${e.iss.length>1?'s':''} left`,ch>0);
+}
+function doUndo(){const u=S.undo.pop();if(!u)return;S.inv=u.inv;log('undo',null,`Undid ${u.label}`);if(sel&&!byId(sel))sel=null;if(S.ssel&&!byId(S.ssel)){S.ssel=null;S.sv='month'}editing=false;sfix=false;render();toast(`Undid ${u.label}`)}
+function cancelInv(i){const smb=S.mode==='smb';modal({title:smb?`Remove bill ${i.no}?`:`Cancel invoice ${i.no}?`,body:`<p>${smb?'It will be kept safely in your removed bills and you can bring it back any time.':'It moves to <b>Cancelled / Deleted</b>. Nothing is erased, and it can be restored at any time. This is logged.'}</p>`,ok:smb?'Yes, remove it':'Yes, cancel invoice',cancel:smb?'Keep it':'Keep it',reason:'Reason (required)',onOk:()=>{const r=$('#mReason').value.trim();pushUndo(`${smb?'removal':'cancel'} of ${i.no}`);const st=i.stage;i.stage='cancelled';i.reason=r;log('cancel',i,`Reason: ${r}`,{stage:st},{stage:'cancelled'});if(S.review)S.review.ids=S.review.ids.filter(x=>x!==i.id);if(smb){S.sv='month';S.ssel=null}render();toast(`${i.no} ${smb?'removed (you can bring it back)':'moved to Cancelled / Deleted'}`,true)}})}
+function restoreInv(i){modal({title:`Restore ${i.no}?`,body:'<p>It goes back to the main list as Not reviewed and is checked again.</p>',ok:'Restore',onOk:()=>{pushUndo(`restore of ${i.no}`);i.stage='pending';const r=i.reason;delete i.reason;log('restore',i,`Restored (was cancelled: ${r||'no reason'})`,{stage:'cancelled'},{stage:'pending'});render();toast(`${i.no} restored`,true)}})}
+function exportIssues(){const fix=S.inv.filter(i=>i.stage!=='cancelled'&&!EV.get(i.id).ok);log('export',null,`Downloaded issues report (${fix.length} invoices)`);render();download(`gst-issues-report-${new Date().toLocaleDateString('en-GB').replace(/\//g,'-')}.csv`,issuesCSV(fix))}
+function exportLog(){download('gst-activity-log.csv',[['Time','User','Role','Action','Invoice','Details','Before','After'].join(',')].concat(S.log.map(l=>[when(l.t),l.user,l.role,l.action,byId(l.invId)?.no||l.invNo,l.details,l.before?JSON.stringify(l.before):'',l.after?JSON.stringify(l.after):''].map(csvCell).join(','))).join('\n'))}
+function smbRemoved(){const c=counts();modal({title:'Removed bills',body:`<div class="blist">${c.can.map(i=>`<div class="brow"><span class="m"><b>${esc(i.no)}</b><small>${esc(i.reason||'')}</small></span><button class="btn s" data-a="restore" data-id="${i.id}">Bring back</button></div>`).join('')}</div>`,ok:'Close',cancel:false})}
+
+document.addEventListener('click',ev=>{
+ const t=ev.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,id=t.dataset.id;
+ if(a==='picker'){showPicker=true;sel=null;render();scrollTo(0,0)}
+ else if(a==='setmode'){const m=t.dataset.k;if(S.mode!==m){S.mode=m;sel=null;if(m==='ent')S.tab=S.inv.length?'dashboard':'upload'}showPicker=false;render();scrollTo(0,0)}
+ else if(a==='mode'){S.mode=t.dataset.k;sel=null;sfix=false;if(S.mode==='ent'&&!S.inv.length)S.tab='upload';render();toast(`Switched to ${ML(S.mode)}`)}
+ else if(a==='style'){S.style=t.dataset.k;render()}
+ else if(a==='tab'){S.tab=t.dataset.k;sel=null;render();scrollTo(0,0)}
+ else if(a==='sv'){S.sv=t.dataset.k;sfix=false;if(S.sv==='check'&&!bill)S.ssel=null;render();scrollTo(0,0)}
+ else if(a==='sres'){$('#modal').classList.remove('on');S.sv='result';S.ssel=id;sfix=false;render();scrollTo(0,0)}
+ else if(a==='sfix'){sfix=true;render();const f=EV.get(S.ssel)?.iss[0]?.f;($(`[data-ef="${f}"]`)||$('[data-ef]'))?.focus()}
+ else if(a==='newbill'){dropBill();S.sv='check';S.ssel=null;sfix=false;render();scrollTo(0,0)}
+ else if(a==='share'){const i=byId(id);if(i)shareModal([i],'')}
+ else if(a==='sharemon'){const L=counts().act.filter(i=>monKey(i.date)===S.smon);shareModal(L,monName(S.smon))}
+ else if(a==='cacsv'){const L=window._shareList||[];download('bills-for-ca.csv',issuesCSV(L))}
+ else if(a==='smbremoved')smbRemoved();
+ else if(a==='open'){ev.stopPropagation();openInv(id)}
+ else if(a==='openedit'){openInv(id,'edit')}
+ else if(a==='mainfix'){ev.stopPropagation();const x=EV.get(id)?.iss[0];openInv(id,x?.k==='dup'?null:'edit')}
+ else if(a==='opencom'){ev.stopPropagation();openInv(id,'com')}
+ else if(a==='close'){sel=null;editing=false;renderPanel()}
+ else if(a==='sample'){importCSV(SAMPLE,'sample-invoices.csv','sample')}
+ else if(a==='samplebill')sampleBill();
+ else if(a==='template'){download('gst-invoice-template.csv',SAMPLE.split('\n')[0]+'\n')}
+ else if(a==='undo')doUndo();
+ else if(a==='hidehints'){S.hints=false;render()}
+ else if(a==='cardf'){S.f.st=t.dataset.k;rows()}
+ else if(a==='clearf'){S.f={st:'all',buy:'all',q:''};render()}
+ else if(a==='export')exportIssues();
+ else if(a==='exportlog')exportLog();
+ else if(a==='edit'){editing=true;renderPanel();$('[data-ef]')?.focus()}
+ else if(a==='canceledit'){editing=false;sfix=false;S.mode==='smb'?render():renderPanel()}
+ else if(a==='saveedit')doEdit();
+ else if(a==='cancel'){const i=byId(id||sel);if(i)cancelInv(i)}
+ else if(a==='restore'){ev.stopPropagation();const i=byId(id);if(i)restoreInv(i)}
+ else if(a==='mention'){const ta=$('#cTxt');ta.value=(ta.value&&!/\s$/.test(ta.value)?ta.value+' ':ta.value)+'@'+t.dataset.n+' ';ta.focus()}
+ else if(a==='comment'){const ta=$('#cTxt'),txt=ta.value.trim(),i=byId(sel);if(!txt||!i)return;const u=me(),m=ROLES.filter(r=>txt.includes('@'+r));
+  S.com.push({id:'C'+(S.seq++),invId:i.id,t:Date.now(),user:u.n,role:u.r,text:txt,mentions:m});log('comment',i,`Commented${m.length?` and mentioned ${m.join(', ')}`:''}: "${txt.slice(0,80)}"`);render();toast(m.length?`Comment posted · ${m.join(', ')} mentioned`:'Comment posted')}
+ else if(a==='send'||a==='sendall'){ev.stopPropagation();const L=a==='send'?[byId(id)].filter(i=>i&&i.stage==='pending'&&EV.get(i.id).ok):counts().ready;if(!L.length)return;
+  pushUndo(`sending ${L.length===1?L[0].no:L.length+' invoices'} for review`);L.forEach(i=>{i.stage='sent';log('send for review',i,'Sent for review',{stage:'pending'},{stage:'sent'})});if(S.pick)S.pick=[...new Set([...S.pick,...L.map(i=>i.id)])];render();toast(`${L.length===1?L[0].no:L.length+' invoices'} sent for review`,true)}
+ else if(a==='unsend'){ev.stopPropagation();const i=byId(id);if(!i||i.stage!=='sent')return;pushUndo(`withdrawing ${i.no} from review`);i.stage='pending';log('withdraw',i,'Withdrawn from review',{stage:'sent'},{stage:'pending'});if(S.review)S.review.ids=S.review.ids.filter(x=>x!==i.id);render();toast(`${i.no} withdrawn from review`,true)}
+ else if(a==='pickall'){S.pick=counts().sent.map(i=>i.id);render()}
+ else if(a==='pickok'){S.pick=counts().sent.filter(i=>EV.get(i.id).ok).map(i=>i.id);render()}
+ else if(a==='openreview'){S.review={ids:[...S.pick],start:Date.now()};log('review',null,`Opened review summary for ${S.pick.length} invoice${S.pick.length>1?'s':''}`);render();scrollTo(0,0)}
+ else if(a==='closereview'){S.review=null;render()}
+ else if(a==='confirm'){if(!S.review||remaining()>0)return;const ids=S.review.ids.filter(x=>byId(x)?.stage==='sent');pushUndo(`confirmation of ${ids.length} invoice${ids.length>1?'s':''}`);
+  ids.forEach(x=>{const i=byId(x),e=EV.get(x);i.stage='confirmed';log('confirm',i,e.ok?'Confirmed · compliant':`Confirmed with ${e.iss.length} open issue${e.iss.length>1?'s':''}`,{stage:'sent'},{stage:'confirmed'})});
+  S.review=null;S.pick=null;S.tab='dashboard';render();toast(`${ids.length} invoice${ids.length>1?'s':''} confirmed`,true)}
+ else if(a==='billx'){dropBill();render()}
+ else if(a==='billadd'){if(!bill?.ok)return;const name=bill.name,st=bill.st,made=addInvoices([bill.f],'bill',name)[0];
+  log('edit',made,`Fields verified by ${me().n} before adding (${st==='ai'?'read automatically':st==='demo'?'sample bill':'sample values replaced by hand'})`);dropBill();
+  if(S.mode==='smb'){S.sv='result';S.ssel=made.id;render();scrollTo(0,0)}else{S.tab='dashboard';render();openInv(made.id)}
+  toast(EV.get(made.id).ok?(S.mode==='smb'?'Bill checked · it is fine':'Invoice added · compliant'):(S.mode==='smb'?'Bill checked · needs attention':'Invoice added · needs a fix'),true)}
+ else if(a==='mclose'){$('#modal').classList.remove('on')}
+ else if(a==='mok'){const f=mCb;$('#modal').classList.remove('on');f&&f()}
+});
+document.addEventListener('keydown',ev=>{
+ if(ev.key==='Escape'){if($('#modal').classList.contains('on'))$('#modal').classList.remove('on');else if(sel){sel=null;editing=false;renderPanel()}}
+ if(ev.key==='Enter'&&ev.target.matches('tr[data-a=open],.icard'))openInv(ev.target.dataset.id);
+});
+document.addEventListener('change',ev=>{const t=ev.target;
+ if(t.id==='me'){S.me=+t.value;render()}
+ else if(t.id==='fSt'){S.f.st=t.value;rows()}else if(t.id==='fBuy'){S.f.buy=t.value;rows()}
+ else if(t.id==='lInv'){S.lf.inv=t.value;logRows()}else if(t.id==='lAct'){S.lf.act=t.value;logRows()}
+ else if(t.id==='sMon'){S.smon=t.value;render()}
+ else if(t.id==='styleSel'){S.style=t.value;render()}
+ else if(t.id==='fC'){const f=t.files[0];if(f)f.text().then(x=>importCSV(x,f.name,'csv'));t.value=''}
+ else if(t.id==='fB'||t.id==='fB2'||t.id==='fCam'){onBill(t.files[0]);t.value=''}
+ else if(t.id==='bOk'){bill.ok=t.checked;$('#bAdd').disabled=!t.checked}
+ else if(t.dataset.pk){const id=t.dataset.pk;S.pick=t.checked?[...new Set([...S.pick,id])]:S.pick.filter(x=>x!==id);render()}
+});
+document.addEventListener('input',ev=>{const t=ev.target;
+ if(t.id==='fQ'){S.f.q=t.value;rows()}
+ else if(t.dataset.bf&&bill){let v=t.value;if(t.dataset.bf==='sup'||t.dataset.bf==='buy'){const p=t.selectionStart;v=v.toUpperCase();t.value=v;t.setSelectionRange(p,p)}bill.f[t.dataset.bf]=v}
+ else if(t.dataset.ef==='sup'||t.dataset.ef==='buy'){const p=t.selectionStart;t.value=t.value.toUpperCase();t.setSelectionRange(p,p)}
+});
+for(const x of['dragover','dragleave','drop'])document.addEventListener(x,ev=>{const z=ev.target.closest?.('.drop');if(!z&&x!=='drop')return;ev.preventDefault();if(!z)return;
+ if(x==='dragover')z.classList.add('ov');else z.classList.remove('ov');
+ if(x==='drop'){const f=ev.dataTransfer.files[0];if(!f)return;if(z.id==='dzC'){if(!/\.csv$/i.test(f.name)&&f.type!=='text/csv')return toast('Please drop a .csv file here. For a photo or PDF of a bill, use the box on the right.');f.text().then(t=>importCSV(t,f.name,'csv'))}else onBill(f)}});
+
+function remaining(){return S.review?Math.max(0,Math.ceil(CONF_SECS-(Date.now()-S.review.start)/1000)):0}
+setInterval(()=>{const b=$('#cbtn');if(!b)return;const r=remaining(),n=$('#cdNote span');b.disabled=r>0;b.textContent=r>0?`Confirm (${r}s)`:`Confirm ${S.review.ids.filter(x=>byId(x)?.stage==='sent').length} invoices`;if(n)n.textContent=r>0?`Please read the summary · unlocks in ${r}s`:'Reviewed? You can confirm now.'},250);
+
+const KEYS=Object.keys(S);
+async function boot(){
+ let x=null;try{x=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+ if(x)for(const k of KEYS)if(!SHARED.includes(k)&&k in x)S[k]=x[k];
+ let j=null;try{const r=await fetch('api/state');if(r.ok)j=await r.json()}catch(e){}
+ if(j){online=true;ver=j.version;
+  if(j.state)for(const k of SHARED)S[k]=j.state[k];
+  else{if(x&&x.inv){for(const k of SHARED)if(k in x)S[k]=x[k]}else seed()} // first run: upload this browser's data or the demo data
+  lastSent=j.state?sharedJSON():'';
+ }else{if(x&&x.inv){for(const k of SHARED)if(k in x)S[k]=x[k]}else seed();setTimeout(()=>toast('Server not reachable: working in this browser only.'),300)}
+ if(S.sv==='result'&&!byId(S.ssel))S.sv='check';render();
+}
+boot();
+}
+</script>
+<script src="demo-layer.js"></script>
+</body>
+</html>
